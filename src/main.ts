@@ -938,7 +938,7 @@ async function fillView(auto = false, quietIfNothing = false) {
 }
 // ---------- ✨ AI-fix the view: after every move, FLUX fixes and sharpens the frame and shows it on top ----------
 const aiFix = $<HTMLInputElement>('aiFix')
-aiFix.checked = prefs.aiFix ?? true
+aiFix.checked = prefs.aiFix ?? false
 const aiFixStr = $<HTMLInputElement>('aiFixStr'), aiFixStrv = $('aiFixStrv')
 aiFixStr.value = String(prefs.aiFixStrength ?? 0.4); aiFixStrv.textContent = Number(aiFixStr.value).toFixed(2)
 aiFixStr.oninput = () => { aiFixStrv.textContent = Number(aiFixStr.value).toFixed(2); prefs.aiFixStrength = Number(aiFixStr.value); savePrefs(); fixShownFor = '' }
