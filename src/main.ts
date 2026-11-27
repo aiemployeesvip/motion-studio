@@ -936,6 +936,22 @@ async function fillView(auto = false, quietIfNothing = false) {
   }
   finally { filling = false; lastFilledPose = poseKey() }
 }
+// ---------- remember the view you're looking through (so a reload puts you back exactly there) ----------
+function restoreCamera(): boolean {
+  const v = prefs.lastView
+  if (!v || !Array.isArray(v.pos) || !Array.isArray(v.target)) return false
+  stage.putCamera(v.pos, v.target, v.fov ?? 30)
+  return true
+}
+let lastViewKey = ''
+window.setInterval(() => {
+  if ((stage as any).tween) return
+  const p = stage.camera.position, t = stage.controls.target
+  const v = { pos: [p.x, p.y, p.z].map(n => +n.toFixed(4)), target: [t.x, t.y, t.z].map(n => +n.toFixed(4)), fov: +stage.persp.fov.toFixed(2) }
+  const k = JSON.stringify(v)
+  if (k !== lastViewKey) { lastViewKey = k; prefs.lastView = v; savePrefs() }
+}, 1000)
+
 // ---------- cameras dropped in the scene ----------
 const cams = { list: $('camList'), show: $<HTMLInputElement>('camShow') }
 let cameras: StudioCamera[] = Array.isArray(prefs.cameras) ? prefs.cameras : []
@@ -1054,7 +1070,7 @@ async function setBackdropImage(name: string) {
   ui.bgImage.value = name
   prefs.bgImage = name; savePrefs()
   stage.setDepth(null)
-  if (name && stage.backdrop.depth) { if (await loadViewRoom(name)) stage.lookThroughPhoto(); else stage.backdrop.depth = false } // open looking through the camera it was made from
+  if (name && stage.backdrop.depth) { if (await loadViewRoom(name)) { if (!restoreCamera()) stage.lookThroughPhoto() } else stage.backdrop.depth = false }
   showBackdropPlacement()
 }
 async function listBackdrops() {
@@ -1147,6 +1163,10 @@ function arrangeForRecording() {
     c.place()
   })
   stage.selectBackdrop(false)
+  if (stage.backdrop.depth && stage.isViewRoom) { // "3D from this view": back to exactly where the depth was made
+    stage.lookThroughPhoto()
+    return note('Back to the spot you made the 3D at', 'ok')
+  }
   if (stage.backdrop.depth && stage.hasDepthRoom) { // 3D room: stand them in it and look through the picture's camera
     const mid = new Vector3(); cast.forEach(c => mid.add(c.vrm.scene.position)); mid.divideScalar(Math.max(1, n)).setY(0)
     stage.backdrop.depthScale = 1 // the depth is in real metres: true scale
@@ -1217,6 +1237,14 @@ window.addEventListener('keydown', (e) => {
   if (num === 'Subtract' || e.code === 'Minus') { stage.zoomStep(1 / 0.85); e.preventDefault(); return }
   if (k === 'Home') { stage.focus(true); e.preventDefault(); return }
 
+  // 3D room on: the arrow keys move you around the image (Shift = slide); otherwise they work the timeline / list
+  if (k.startsWith('Arrow') && !seqFocused && stage.backdrop.depth && stage.hasDepthRoom) {
+    const deg = Math.PI / 180
+    if (e.shiftKey) { const d = 28; stage.nav('pan', k === 'ArrowLeft' ? d : k === 'ArrowRight' ? -d : 0, k === 'ArrowUp' ? d : k === 'ArrowDown' ? -d : 0) }
+    else if (k === 'ArrowLeft' || k === 'ArrowRight') stage.orbitStep((k === 'ArrowLeft' ? -2 : 2) * deg, 0)
+    else stage.zoomStep(k === 'ArrowUp' ? 0.96 : 1 / 0.96)
+    e.preventDefault(); return
+  }
   if (k === 'ArrowDown' || k === 'ArrowUp') {
     if (!shown.length) return
     selIndex = Math.max(0, Math.min(shown.length - 1, selIndex + (k === 'ArrowDown' ? 1 : -1)))

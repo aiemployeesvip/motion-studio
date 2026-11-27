@@ -684,6 +684,15 @@ export class Stage {
   }
 
   // ---------- the backdrop as a window into the 3D room ----------
+  /** True when the 3D room was made from a framed view (Shift+Space goes back to that camera). */
+  get isViewRoom() { return Boolean(this.viewSource && this.depthRoom) }
+  /** Put the camera exactly here (no glide): used to bring back the view you had before a reload. */
+  putCamera(pos: number[], target: number[], fov: number) {
+    if (this.isOrtho) this.toggleOrtho(false)
+    this.killInertia(); this.tween = undefined
+    this.setLens(fov)
+    this.camera.position.set(pos[0], pos[1], pos[2]); this.controls.target.set(target[0], target[1], target[2]); this.controls.update()
+  }
   /** Show the 3D room only through the backdrop's rectangle (like looking through a window). */
   portalOn = true
   private portalMesh?: Mesh
