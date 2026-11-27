@@ -2,9 +2,10 @@
 // and everything placed in it (characters now; environments / generated meshes later go in `world`).
 import {
   Clock, Color, DirectionalLight, Group, GridHelper, HemisphereLight, LineBasicMaterial, BufferGeometry, Line,
-  MOUSE, Object3D, Float32BufferAttribute, AlwaysStencilFunc, EqualStencilFunc, ReplaceStencilOp, KeepStencilOp, BoxGeometry, CylinderGeometry, Quaternion, WebGLRenderTarget, FloatType, UnsignedByteType, ShaderMaterial, Matrix4, Raycaster, Vector2, Texture, TextureLoader, Mesh, MeshBasicMaterial, PlaneGeometry, DoubleSide, EdgesGeometry, LineSegments, OrthographicCamera, PerspectiveCamera, Scene, SRGBColorSpace, Spherical, Vector3, WebGLRenderer, Box3,
+  MOUSE, Object3D, Float32BufferAttribute, UVMapping, AlwaysStencilFunc, EqualStencilFunc, ReplaceStencilOp, KeepStencilOp, BoxGeometry, CylinderGeometry, Quaternion, WebGLRenderTarget, FloatType, UnsignedByteType, ShaderMaterial, Matrix4, Raycaster, Vector2, Texture, TextureLoader, Mesh, MeshBasicMaterial, PlaneGeometry, DoubleSide, EdgesGeometry, LineSegments, OrthographicCamera, PerspectiveCamera, Scene, SRGBColorSpace, Spherical, Vector3, WebGLRenderer, Box3,
 } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { GroundedSkybox } from 'three/examples/jsm/objects/GroundedSkybox.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { ViewHelper } from 'three/examples/jsm/helpers/ViewHelper.js'
 import { VRM, VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm'
@@ -24,6 +25,12 @@ export interface BackdropPlacement {
   /** "3D room": the picture rebuilt in 3D from its depth map (Depth Pro 2); x/z/turn = where its camera stood */
   depth?: boolean
   depthScale?: number
+  /** a 2:1 equirectangular panorama wrapped all the way around the scene */
+  pano?: boolean
+  /** height the panorama was taken from (m): its floor is laid flat at ground level (characters stand on it) */
+  panoHeight?: number
+  /** how far the panorama's walls are (m) */
+  panoRadius?: number
   /** where the 3D room's picture camera stands (its own spot, so the flat backdrop's placement is never overwritten) */
   room?: { x: number, z: number, turn: number }
 }
@@ -123,6 +130,8 @@ export class Stage {
   /** the folded-down bottom of the backdrop image (when "image floor = 3D floor" is on) */
   private floorCard?: Mesh
   private floorCardKey = ''
+  /** 360° panorama projected onto a dome with a flat floor (GroundedSkybox) */
+  private panoSky?: Mesh
   /** the picture rebuilt in 3D from its depth map */
   private depthRoom?: Group
   private depthInfo?: { camHeight: number, anchor: Vector3, vfov: number, level: Quaternion }
@@ -874,6 +883,13 @@ export class Stage {
     this.setLens(Math.min(fov, this.depthInfo.vfov))
     this.tween = { t: 0, dur: 0.6, fromPos: this.camera.position.clone(), toPos: cam, fromTarget: this.controls.target.clone(), toTarget: target }
   }
+  /** 360° panorama: stand where it was taken (its centre, at its camera height) and look around with a wide lens. */
+  lookFromPanoCentre() {
+    const h = this.backdrop.panoHeight ?? 1.2
+    if (this.isOrtho) this.toggleOrtho(false)
+    this.killInertia(); this.setLens(70)
+    this.tween = { t: 0, dur: 0.6, fromPos: this.camera.position.clone(), toPos: new Vector3(0, h, 0.05), fromTarget: this.controls.target.clone(), toTarget: new Vector3(0, h, -1) }
+  }
   /** Move the view to where the picture was taken from (that's where the 3D room looks perfect). */
   lookThroughPhoto(at?: Vector3) {
     if (this.viewSource) {
@@ -1191,6 +1207,33 @@ export class Stage {
     this.updateDepthRoom()
     this.applyRoomStencil()
     this.fitBackground()
+    const pano = Boolean(this.backdrop.pano && t)
+    if (t) {
+      const want = UVMapping // the projected dome samples the picture by its own UVs (reflection mapping warped it)
+      if (t.mapping !== want) { t.mapping = want; t.needsUpdate = true }
+    }
+    if (this.panoSky) this.panoSky.visible = pano
+    if (pano) {  // 360° panorama, ground-projected: its floor lies flat at y = 0, so characters stand on it
+      if (this.backdropMesh) this.backdropMesh.visible = false
+      if (this.floorMesh) this.floorMesh.visible = false
+      if (this.depthRoom) this.depthRoom.visible = false
+      if (this.floorCard) this.floorCard.visible = false
+      const h = this.backdrop.panoHeight ?? 1.2, r = this.backdrop.panoRadius ?? 8
+      const key = `${t!.uuid}:${h}:${r}`
+      if (!this.panoSky || this.panoSky.userData.key !== key) {
+        if (this.panoSky) { this.scene.remove(this.panoSky); this.panoSky.geometry.dispose(); (this.panoSky.material as MeshBasicMaterial).dispose() }
+        this.panoSky = new GroundedSkybox(t!, h, r, 512) // fine dome: straight lines stay straight
+        this.panoSky.position.y = h // camera height above its flat floor -> floor at y = 0
+        this.panoSky.userData.key = key
+        this.panoSky.raycast = () => {}
+        this.scene.add(this.panoSky)
+      }
+      this.panoSky.visible = true
+      this.helpers.visible = false // the grid would draw over the panorama's floor
+      this.scene.background = this.bgColor
+      return
+    }
+    this.helpers.visible = this.helpersWanted && !(this.depthRoom?.visible)
     this.scene.background = flat ? t! : this.bgColor
   }
 

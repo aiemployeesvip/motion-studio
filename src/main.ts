@@ -721,6 +721,9 @@ function showBackdropPlacement() {
   bd.x.value = String(p.x); bd.z.value = String(p.z); bd.h.value = String(p.height); bd.t.value = String(p.turn); bd.flat.checked = p.flat
   bd.xv.textContent = p.x.toFixed(2); bd.zv.textContent = p.z.toFixed(2); bd.hv.textContent = `${p.height.toFixed(1)}m`; bd.tv.textContent = `${p.turn}°`
   bd.box.hidden = !stage.hasBackdrop
+  panoChk.checked = Boolean(p.pano)
+  panoH.value = String(p.panoHeight ?? 1.2); panoHv.textContent = `${(p.panoHeight ?? 1.2).toFixed(2)} m`
+  panoR.value = String(p.panoRadius ?? 8); panoRv.textContent = `${p.panoRadius ?? 8} m`
   showFloorMatch(); showRoom()
   prefs.backdrop = { ...p }; savePrefs()
 }
@@ -734,6 +737,11 @@ const floorChk = $<HTMLInputElement>('bdFloor')
 floorChk.checked = prefs.floor ?? true; stage.setFloor(floorChk.checked)
 floorChk.onchange = () => { stage.setFloor(floorChk.checked); prefs.floor = floorChk.checked; savePrefs() }
 stage.onBackdropMoved = showBackdropPlacement
+const panoChk = $<HTMLInputElement>('bdPano')
+const panoH = $<HTMLInputElement>('bdPanoH'), panoHv = $('bdPanoHv'), panoR = $<HTMLInputElement>('bdPanoR'), panoRv = $('bdPanoRv')
+panoH.oninput = () => { stage.backdrop.panoHeight = Number(panoH.value); stage.placeBackdrop({}); showBackdropPlacement() }
+panoR.oninput = () => { stage.backdrop.panoRadius = Number(panoR.value); stage.placeBackdrop({}); showBackdropPlacement() }
+panoChk.onchange = () => { stage.backdrop.pano = panoChk.checked; if (panoChk.checked) stage.backdrop.depth = false; stage.placeBackdrop({}); showBackdropPlacement(); if (panoChk.checked) stage.lookFromPanoCentre() }
 $('bdShape').onclick = () => { stage.resetBackdropShape(); note('Backdrop back to the picture\'s own shape', 'ok') }
 // move cursor over the selected backdrop, like grabbing a window
 $('viewport').addEventListener('pointermove', (e) => {
@@ -1107,6 +1115,8 @@ async function setBackdropImage(name: string) {
   catch { note('Couldn’t load that backdrop image', 'err'); return }
   ui.bgImage.value = name
   prefs.bgImage = name; savePrefs()
+  const im = (stage.backdropObject?.material as any)?.map?.image as { width: number, height: number } | undefined
+  if (im?.width && Math.abs(im.width / im.height - 2) < 0.02 && stage.backdrop.pano === undefined) { stage.backdrop.pano = true; stage.placeBackdrop({}) }
   stage.setDepth(null)
   if (name && stage.backdrop.depth) { if (await loadViewRoom(name)) { if (!restoreCamera()) stage.lookThroughPhoto() } else stage.backdrop.depth = false }
   showBackdropPlacement()
@@ -1201,6 +1211,10 @@ function arrangeForRecording() {
     c.place()
   })
   stage.selectBackdrop(false)
+  if (stage.backdrop.pano && stage.hasBackdrop) { // 360° panorama: look from where it was taken
+    stage.lookFromPanoCentre()
+    return note('360° view from where the panorama was taken — drag to look around', 'ok')
+  }
   if (stage.backdrop.depth && stage.isViewRoom) { // "3D from this view": back to exactly where the depth was made
     stage.lookThroughPhoto()
     return note('Back to the spot you made the 3D at', 'ok')
