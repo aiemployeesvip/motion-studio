@@ -145,6 +145,8 @@ export class Stage {
   /** A character was dragged on the floor (done = pointer released). */
   onObjectMoved?: (root: Object3D, done?: boolean) => void
   /** Shift + two-finger swipe (dx, dy in pixels) at a screen point. */
+  /** R held: two-finger swipes turn/tilt the character (Alt is taken by Firefox: history + menu bar) */
+  rotateHeld = false
   onShiftWheel?: (dx: number, dy: number, x: number, y: number, mode: 'move' | 'turn') => void
   /** screen-right direction on the floor (for moving characters left/right) */
   screenRight() { const f = new Vector3(); this.camera.getWorldDirection(f); f.y = 0; f.normalize(); return new Vector3(-f.z, 0, f.x) }
@@ -233,11 +235,11 @@ export class Stage {
     // Touchpad like a phone: pinch = zoom, two-finger swipe = move the view (left/right = X, up/down = Y).
     // A real mouse wheel still zooms. Captured on the parent so it runs before OrbitControls.
     host.addEventListener('wheel', (e) => {
-      if ((e.shiftKey || e.altKey) && !e.ctrlKey) { // Shift + two fingers: move the character · Alt + two fingers: turn her
+      if ((e.shiftKey || this.rotateHeld) && !e.ctrlKey && !e.altKey) { // Shift + two fingers: move the character · Alt + two fingers: turn her
         e.preventDefault(); e.stopPropagation()
         const k = e.deltaMode === 1 ? 16 : 1
         // some systems turn Shift+vertical scroll into horizontal: trust whichever axis actually moved
-        this.onShiftWheel?.(e.deltaX * k, e.deltaY * k, e.clientX, e.clientY, e.altKey ? 'turn' : 'move')
+        this.onShiftWheel?.(e.deltaX * k, e.deltaY * k, e.clientX, e.clientY, this.rotateHeld ? 'turn' : 'move')
         return
       }
       if (e.ctrlKey) { // pinch arrives as ctrl+wheel

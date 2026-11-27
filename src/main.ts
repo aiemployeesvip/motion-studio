@@ -1263,6 +1263,20 @@ ui.upper.onchange = replayWithOptions
 ui.hold.onchange = () => { for (const c of cast) c.player.holdLastFrame = ui.hold.checked; prefs.hold = ui.hold.checked; savePrefs() }
 ui.blink.onchange = () => { for (const c of cast) { c.blinking = ui.blink.checked; c.vrm.expressionManager?.setValue('blink', 0) } prefs.blink = ui.blink.checked; savePrefs() }
 
+// hold R + two-finger swipe = turn / tilt the selected character · [ and ] = turn 10°
+const isTyping = (t: EventTarget | null) => t instanceof HTMLTextAreaElement || (t instanceof HTMLInputElement && !['checkbox', 'range', 'color'].includes(t.type)) || (t instanceof HTMLElement && t.isContentEditable)
+window.addEventListener('keydown', (e) => {
+  if (isTyping(e.target)) return
+  if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey) { stage.rotateHeld = true; return }
+  if ((e.code === 'BracketLeft' || e.code === 'BracketRight') && active) {
+    const wrap = (x: number) => ((x + 540) % 360) - 180
+    active.cfg.rotY = Math.round(wrap(active.cfg.rotY + (e.code === 'BracketLeft' ? -10 : 10)))
+    active.place(); ui.rotY.value = String(active.cfg.rotY); showPos(); saveCast(); e.preventDefault()
+  }
+})
+window.addEventListener('keyup', (e) => { if (e.code === 'KeyR') stage.rotateHeld = false })
+window.addEventListener('blur', () => { stage.rotateHeld = false })
+
 // ---------- keyboard ----------
 window.addEventListener('keydown', (e) => {
   const t = e.target as HTMLElement
