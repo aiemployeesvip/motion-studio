@@ -84,7 +84,7 @@ def transform(name, g):
     # With a 2K panorama the detail ceiling is 2048 px anyway, so composite at 4096 on a 2048 geometry grid.
     for n in g.values():
         if n['class_type'] == 'SplatKit_HiResComposite':
-            n['inputs']['output_width'] = int(os.environ.get('MOTION_STUDIO_COMPOSITE_WIDTH', 4096))
+            n['inputs']['output_width'] = int(os.environ.get('MOTION_STUDIO_COMPOSITE_WIDTH', 2048))
             n['inputs']['geom_scale'] = 1
             n['inputs']['prefetch'] = False
     return g

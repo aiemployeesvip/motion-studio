@@ -12,7 +12,7 @@ while true; do
   if ! curl -sf -m 10 http://127.0.0.1:8188/system_stats >/dev/null; then
     tries=$((tries+1)); [ $tries -gt 6 ] && { say "gave up after $tries restarts"; exit 1; }
     [ $tries -ge 2 ] && export MOTION_STUDIO_COMPOSITE_WIDTH=2048     # crashed before: use less RAM
-    say "ComfyUI down -> restart #$tries (composite ${MOTION_STUDIO_COMPOSITE_WIDTH:-4096})"
+    say "ComfyUI down -> restart #$tries (composite ${MOTION_STUDIO_COMPOSITE_WIDTH:-2048})"
     "$AI/start_comfy.sh" >> "$L" 2>&1; sleep 15
     T=$(token); curl -s -X POST -H "X-SplatKit-Token: $T" -H 'Content-Type: application/json' -d '{}' "$URL/api/jobs/$JOB/resume" >> "$L"; echo >> "$L"
     continue
