@@ -307,6 +307,8 @@ input[type=text], input[type=password], textarea { background: var(--panel2); bo
 .bdgen { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
 .bdgen select { flex: 1; min-width: 0; }
 .bdmatch { display: flex; flex-direction: column; gap: 6px; padding: 8px; margin: 4px 0; border: 1px solid var(--line); border-radius: 8px; }
+.exp summary { cursor: pointer; opacity: .75; font-size: 12px; margin: 4px 0; }
+.exp[open] { padding: 6px; border: 1px dashed var(--line); border-radius: 8px; }
 .camlist { list-style: none; margin: 6px 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .camlist li { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
 .camlist li.on { border-color: #ffd34d; background: rgba(255, 211, 77, .08); }

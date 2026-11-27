@@ -1059,7 +1059,7 @@ async function setBackdropImage(name: string) {
   ui.bgImage.value = name
   prefs.bgImage = name; savePrefs()
   stage.setDepth(null)
-  if (name && stage.backdrop.depth && !(await loadViewRoom(name))) stage.backdrop.depth = false
+  if (name && stage.backdrop.depth) { if (await loadViewRoom(name)) stage.lookThroughPhoto(); else stage.backdrop.depth = false } // open looking through the camera it was made from
   showBackdropPlacement()
 }
 async function listBackdrops() {

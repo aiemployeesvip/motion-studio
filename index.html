@@ -170,10 +170,14 @@
           <label class="slider" title="Make the whole room bigger or smaller around her">Room size <input id="bdDS" type="range" min="0.4" max="2.5" step="0.01" /><output id="bdDSv"></output></label>
           <div class="row gap"><button id="bdPut" class="ghost" title="Move the room so she stands on its floor, in front of the camera">🧍 Put her in the room</button><button id="bdLook" class="ghost" title="Jump to where the picture was taken from — the room looks perfect from there">📷 Look through the picture</button></div>
           <button id="bdSway" class="ghost" title="Sway the camera around her for 10 seconds and show how smooth it runs">🎥 Sway camera</button>
+          <details class="exp">
+            <summary>Experimental: grow the room with AI</summary>
+            <p class="hint">⚠ These paint NEW content wherever the room has gaps — including everything outside your picture — and add it to the room. Not for a framed shot. ↺ Reset added removes it all.</p>
           <div class="row gap"><button id="bdFill" class="ghost" title="Paint in everything this view can't see yet (LaMa first, then FLUX), and add it to the room">🧩 Fill this view</button><button id="bdReset" class="ghost" title="Remove the pieces that were added by filling">↺ Reset added</button></div>
           <div class="row gap"><button id="bdOrbit" class="ghost" title="Walk the camera around her along a third of a circle (±60°), fixing the gaps a few degrees at a time">🌀 Build orbit (±60°)</button><button id="bdOrbitStop" class="ghost" title="Stop building">■ Stop</button></div>
           <label class="check" title="When you stop moving the camera and there are gaps, fill them automatically"><input id="bdAuto" type="checkbox" /> Auto-fill gaps when I stop moving</label>
           <p id="bdFillNote" class="hint"></p>
+          </details>
           <p class="hint">The picture becomes real 3D. It looks perfect from where it was taken; small camera moves give real depth. Bigger moves show gaps behind objects.</p>
         </div>
         <label class="check" title="A floor coloured to match the bottom of the image, so the shot has no empty edges"><input id="bdFloor" type="checkbox" checked /> Matching floor</label>
