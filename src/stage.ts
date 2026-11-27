@@ -31,7 +31,7 @@ export interface BackdropPlacement {
 /** Depth map from /api/depth: metres per pixel (top row first) + the floor the model found. */
 export interface DepthData {
   w: number, h: number, hfov: number, vfov: number, floor: { normal: number[], d: number } | null, buf: Float32Array
-  /** what's behind the foreground objects (filled in by LaMa): its depth + image URL */
+  /** what's behind the foreground objects (optional back layer): its depth + image URL */
   bg?: { buf: Float32Array, image: string }
 }
 export type Shot = 'full' | 'upper' | 'face'
@@ -640,7 +640,7 @@ export class Stage {
    * Build the 3D room from a captured view: every pixel goes back out along its own camera ray to its depth, so from
    * that camera the room looks exactly like what was framed. A back layer (objects removed, filled in) sits behind.
    */
-  async buildViewRoom(v: { crop: string, bg: string, depth: Float32Array, bgdepth: Float32Array, box: number[], W: number, H: number, gw: number, gh: number, focal: number, cam: number[], fov: number, target: number[] }) {
+  async buildViewRoom(v: { crop: string, depth: Float32Array, box: number[], W: number, H: number, gw: number, gh: number, focal: number, cam: number[], fov: number, target: number[] }) {
     await this.setDepth(null)
     if (!this.backdropMesh) return
     const camM = new Matrix4().fromArray(v.cam)
@@ -666,17 +666,15 @@ export class Stage {
       return { g: geo(idx), gc: geo(cutIdx) }
     }
     const load = async (url: string) => { const t = await new TextureLoader().loadAsync(url); t.colorSpace = SRGBColorSpace; t.anisotropy = this.renderer.capabilities.getMaxAnisotropy(); return t }
-    const [ftex, btex] = await Promise.all([load(v.crop), load(v.bg)])
+    const ftex = await load(v.crop)
     const group = new Group(); group.name = 'backdrop-room'; group.userData.viewRoom = true
-    const front = build(v.depth, 1.08)
+    // no AI back layer (no LaMa): small depth steps stretch, so moving the camera a little never opens holes
+    const front = build(v.depth, 1.35)
     const fm = new Mesh(front.g, new MeshBasicMaterial({ map: ftex, side: DoubleSide, toneMapped: false, transparent: true, alphaTest: 0.5 }))
     fm.material.userData.roomRole = 'surface'; fm.userData.ownMaterial = true; fm.raycast = () => {}
     const cm = new Mesh(front.gc, new MeshBasicMaterial({ map: ftex, side: DoubleSide, toneMapped: false, transparent: true, alphaTest: 0.5 }))
     cm.material.userData.roomRole = 'crack'; cm.renderOrder = 5; cm.userData.ownMaterial = true; cm.userData.keepMap = true; cm.raycast = () => {}
-    const back = build(v.bgdepth, 1.6, 1.003)
-    const bm = new Mesh(back.g, new MeshBasicMaterial({ map: btex, side: DoubleSide, toneMapped: false }))
-    bm.material.userData.roomRole = 'surface'; bm.userData.ownMaterial = true; bm.raycast = () => {}
-    group.add(fm, cm, bm)
+    group.add(fm, cm)
     this.world.add(group)
     this.depthRoom = group
     const camPos = new Vector3().setFromMatrixPosition(camM)

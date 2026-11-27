@@ -21,7 +21,7 @@ ap.add_argument('--seed', type=int, default=None)
 ap.add_argument('--model', default='flux-2-klein-4b-fp8.safetensors')
 ap.add_argument('--text-encoder', default='qwen_3_4b_fp4_flux2.safetensors')
 ap.add_argument('--steps', type=int, default=4)
-ap.add_argument('--no-mark', action='store_true', help='do not paint the mask red (input is already a rough fill, e.g. from LaMa)')
+ap.add_argument('--no-mark', action='store_true', help='do not paint the mask red (input is already a rough fill)')
 a = ap.parse_args()
 t0 = time.time()
 

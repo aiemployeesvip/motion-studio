@@ -160,7 +160,7 @@ async function runAiJob(job: AiJob, args: string[]) {
   }
 }
 
-// ---- Room builder: grows the 3D room as you pan (LaMa -> FLUX.2 klein -> Depth Pro 2 -> align) ----
+// ---- Room builder: grows the 3D room as you pan (FLUX.2 klein -> Depth Pro 2 -> align; no LaMa) ----
 // Rule: while a room is being built NOTHING else is on the graphics card (voice, Chatterbox, Audio2Face get unloaded),
 // and they come back after the builder has been idle for a while.
 const ROOM_URL = 'http://127.0.0.1:8093'
@@ -500,9 +500,7 @@ function studioApi(): Plugin {
               if (r.error) return json(res, r, 500)
               mkdirSync(VD, { recursive: true })
               writeFileSync(join(VD, 'crop.png'), Buffer.from(r.image, 'base64'))
-              writeFileSync(join(VD, 'bg.png'), Buffer.from(r.bg, 'base64'))
               writeFileSync(join(VD, 'depth.f32'), Buffer.from(r.depth, 'base64'))
-              writeFileSync(join(VD, 'bgdepth.f32'), Buffer.from(r.bgdepth, 'base64'))
               const meta = { box: r.box, W: r.W, H: r.H, gw: r.gw, gh: r.gh, focal: body.focal, cam: body.cam, fov: body.fov, target: body.target, seconds: r.seconds, made: Date.now() }
               writeFileSync(join(VD, 'meta.json'), JSON.stringify(meta))
               return json(res, meta)
@@ -587,17 +585,6 @@ function studioApi(): Plugin {
               let meta: any
               try { meta = JSON.parse(line); writeFileSync(`${key}.json`, JSON.stringify(meta)) }
               catch { return json(res, { error: 'Depth failed' }, 500) }
-              // second layer: what's behind the foreground objects, filled in by LaMa (so camera moves don't open holes)
-              const apy = join(AI_HOME, 'a2f-venv/bin/python'), lama = join(AI_HOME, 'inpaint/lama_fp32.onnx')
-              if (existsSync(apy) && existsSync(lama)) {
-                const lo = await new Promise<string>((ok) => {
-                  let o = ''
-                  const c = spawn(apy, ['-I', join(AI_DIR, 'room_layers.py'), lama, img, key], { stdio: ['ignore', 'pipe', 'ignore'] })
-                  c.stdout.on('data', d => { o += d })
-                  c.on('close', () => ok(o))
-                })
-                try { const l = JSON.parse(lo.trim().split('\n').pop() || ''); meta.layers = Boolean(l.ok); meta.layerSeconds = l.seconds; writeFileSync(`${key}.json`, JSON.stringify(meta)) } catch { /* room still works with one layer */ }
-              }
               restoreAfterRoom()
               try { return json(res, { cached: true, ...meta }) }
               catch { return json(res, { error: 'Depth failed' }, 500) }

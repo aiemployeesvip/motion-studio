@@ -796,8 +796,8 @@ async function loadViewRoom(name: string): Promise<boolean> {
   const meta = await fetch(`/api/depth/view?${q}`).then(r => r.json()).catch(() => null)
   if (!meta || meta.none || meta.error) return false
   const f = (k: string) => `/api/depth/view-file?${q}&f=${k}&t=${meta.made}`
-  const [dep, bgdep] = await Promise.all([fetch(f('depth')).then(r => r.arrayBuffer()), fetch(f('bgdepth')).then(r => r.arrayBuffer())])
-  await stage.buildViewRoom({ ...meta, crop: f('crop'), bg: f('bg'), depth: new Float32Array(dep), bgdepth: new Float32Array(bgdep) })
+  const dep = await fetch(f('depth')).then(r => r.arrayBuffer())
+  await stage.buildViewRoom({ ...meta, crop: f('crop'), depth: new Float32Array(dep) })
   return true
 }
 /** Make the 3D room from exactly what the camera sees now. The camera doesn't move. */
@@ -894,7 +894,7 @@ $('bdOrbit').onclick = () => { buildOrbit() }
 ;(window as any).__room = { buildOrbit, swayCamera, orbitRig, lookAtPhoto: async () => { stage.lookThroughPhoto(feetOf()); await waitCamera() } }
 $('bdOrbitStop').onclick = () => { orbitStop = true }
 
-// ---------- growing the room as you pan: LaMa (instant) -> FLUX.2 klein (clean) -> depth -> stitched in ----------
+// ---------- growing the room as you pan: FLUX.2 klein -> depth -> stitched in (no LaMa) ----------
 const fillUi = { note: $('bdFillNote'), auto: $<HTMLInputElement>('bdAuto') }
 let filling = false
 const f32ToB64 = (a: Float32Array) => { const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s) }
@@ -928,13 +928,8 @@ async function fillView(auto = false, quietIfNothing = false) {
   const body = { name, image: cap.image.split(',')[1], mask: cap.mask.split(',')[1], depth: f32ToB64(cap.depth), w: cap.w, h: cap.h, focal: cap.focal, cam: cap.cam }
   const post = (b: object) => fetch(`/api/room/extend?name=${encodeURIComponent(name)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then(r => r.json()).catch(e => ({ error: String(e) }))
   try {
-    fillUi.note.textContent = `🧩 Filling ${Math.round(cap.holes * 100)}% of this view — quick pass…`
-    const quick = await post({ ...body, flux: false })
-    if (quick.error) { fillUi.note.textContent = `Couldn't fill: ${quick.error}`; return }
-    await applyPatch(name, quick.index, quick)
-    fillUi.note.textContent = `🧩 Quick fill in ${((performance.now() - t0) / 1000).toFixed(1)}s — cleaning it up with FLUX…`
-    // the server still has this view and its quick fill: only send the job number
-    const final = await post({ job: quick.job, flux: true, index: quick.index, w: cap.w, h: cap.h, focal: cap.focal, cam: cap.cam })
+    fillUi.note.textContent = `🧩 Painting ${Math.round(cap.holes * 100)}% of this view with FLUX…`
+    const final = await post({ ...body, flux: true })
     if (final.error) { fillUi.note.textContent = `Quick fill kept (FLUX: ${final.error})`; return }
     await applyPatch(name, final.index, final)
     fillUi.note.textContent = `✓ View filled in ${((performance.now() - t0) / 1000).toFixed(1)}s (FLUX ${final.seconds?.flux ?? '?'}s, depth ${final.seconds?.depth ?? '?'}s)`

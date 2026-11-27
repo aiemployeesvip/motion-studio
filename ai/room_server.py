@@ -1,15 +1,15 @@
-"""Motion Studio room server: keeps Depth Pro 2 (GPU) and LaMa (CPU) loaded and grows the 3D room as you pan.
+"""Motion Studio room server: keeps Depth Pro 2 loaded (GPU) and grows the 3D room as you pan. No LaMa (user rule).
 
 Runs on 127.0.0.1:8093 inside ~/motion-ai/ml-depth-pro-2/.venv.  FLUX.2 klein runs in the local ComfyUI (:8188).
 
 POST /extend  (JSON)  {image: png b64, mask: png b64 (white = hole), depth: f32 b64 (metres, 0 = unknown),
                        w, h, focal: px, prompt?, flux?: bool, seed?}
-    1. LaMa rough-fills the holes (instant first pass)
+    1. holes are painted flat grey
     2. FLUX.2 klein repaints the holes properly (second pass, only inside the holes)
     3. Depth Pro 2 on the filled view (with our focal length)
     4. align: scale+shift fitted on the known pixels, then the leftover difference is diffused into the
        holes so the new depth meets the old surface without a step
-    -> {image: png b64 (filled), depth: f32 b64 (metres), lama: png b64, seconds: {...}}
+    -> {image: png b64 (filled), depth: f32 b64 (metres), seconds: {...}}
 GET /health
 """
 import base64, io, json, os, sys, time, random, urllib.request, urllib.parse, uuid
@@ -17,10 +17,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import numpy as np
 from PIL import Image, ImageFilter
 import torch
-import onnxruntime as ort
 
 HOME = os.path.expanduser('~/motion-ai')
-LAMA = os.path.join(HOME, 'inpaint/lama_fp32.onnx')
 COMFY = os.environ.get('COMFY_URL', 'http://127.0.0.1:8188')
 SIZE = os.environ.get('DEPTH_PRO_SIZE', 'L')
 
@@ -37,7 +35,6 @@ depth_model = DepthPro2.from_pretrained(f'apple/DepthPro2-{SIZE}', precision=pre
 depth_model.fov = FOVEstimator(prec)
 depth_model.fov.load_state_dict(load_file(hf_hub_download('apple/DepthPro2-focal', 'model.safetensors')))
 depth_model = depth_model.to(dev).eval()
-lama = ort.InferenceSession(LAMA, providers=['CPUExecutionProvider'])
 print('room server: models loaded on', dev, flush=True)
 
 
@@ -45,16 +42,9 @@ def b64png(s): return Image.open(io.BytesIO(base64.b64decode(s)))
 def png64(im): b = io.BytesIO(); im.save(b, 'PNG'); return base64.b64encode(b.getvalue()).decode()
 
 
-def lama_fill(img: Image.Image, mask: np.ndarray) -> Image.Image:
-    W, H = img.size
-    S = 512
-    x = np.asarray(img.resize((S, S), Image.BICUBIC), dtype=np.float32) / 255.0
-    mk = (np.asarray(Image.fromarray((mask * 255).astype(np.uint8)).resize((S, S), Image.NEAREST)) > 127).astype(np.float32)
-    out = lama.run(None, {'image': x.transpose(2, 0, 1)[None], 'mask': mk[None, None]})[0][0].transpose(1, 2, 0)
-    if out.max() > 2: out = out / 255.0
-    fill = Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8)).resize((W, H), Image.BICUBIC)
-    soft = Image.fromarray((mask * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.5))
-    return Image.composite(fill, img, soft)
+def grey_fill(img: Image.Image, mask: np.ndarray) -> Image.Image:
+    """Holes painted flat grey (FLUX paints them; no LaMa — user rule)."""
+    return Image.composite(Image.new('RGB', img.size, (128, 128, 128)), img, Image.fromarray((mask * 255).astype(np.uint8)))
 
 
 def comfy(path, data=None, headers=None):
@@ -92,7 +82,7 @@ def flux_refine(img: Image.Image, mask: np.ndarray, prompt: str, seed: int, styl
     k = min(1.0, (float(os.environ.get('ROOM_FLUX_MP', '0.6')) * 1e6 / (W * H)) ** 0.5)
     WW, HH = max(16, round(W * k / 16) * 16), max(16, round(H * k / 16) * 16)
     name = f'room-{uuid.uuid4().hex[:8]}.png'
-    upload(img.resize((WW, HH), Image.LANCZOS), name)                      # LaMa fill: start point for the latent
+    upload(img.resize((WW, HH), Image.LANCZOS), name)                      # grey-filled view: start point for the latent
     vname = f'room-view-{uuid.uuid4().hex[:8]}.png'
     src = view if view is not None else img
     ref = Image.composite(Image.new('RGB', src.size, (128, 128, 128)), src, Image.fromarray((mask * 255).astype(np.uint8))) if grey else src
@@ -227,7 +217,7 @@ IDEAS = ['a bed with soft pillows and a quilt', 'a tall wardrobe', 'a bookshelf 
          'a plain wall with a few framed pictures', 'a door', 'a big window with curtains', 'an armchair and a small side table',
          'a chest of drawers with a plant on it', 'a wall with shelves of plushies', 'a corner with a floor lamp', 'a dresser and a rug']
 _idea = [random.randint(0, len(IDEAS) - 1)]
-JOBS = {}  # job id -> inputs + LaMa fill, so the FLUX pass doesn't have to resend anything
+JOBS = {}  # job id -> inputs, so a second pass doesn't have to resend anything
 
 
 def extend(j):
@@ -245,12 +235,12 @@ def extend(j):
         holes = holes | (known <= 0)
         # grow the holes a touch so half-covered edge pixels get repainted too
         holes = np.asarray(Image.fromarray((holes * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5))) > 127
-        rough = lama_fill(img, holes); T['lama'] = round(time.time() - t, 2); t = time.time()
+        rough = grey_fill(img, holes)
         job = uuid.uuid4().hex[:10]
         JOBS[job] = (img, holes, known, rough, W, H_)
         while len(JOBS) > 6: JOBS.pop(next(iter(JOBS)))
     filled = rough
-    if j.get('flux', True):
+    if True:  # always FLUX (no LaMa quick pass)
         share = float(holes.mean())
         thin = share < 0.2
         if thin:  # thin strip: show it the rough fill and just ask it to fix it
@@ -272,11 +262,11 @@ def extend(j):
             if (x1 - x0) < 384: x0, x1 = max(0, min(x0, W - 384)), min(W, max(x1, 384))
             if (y1 - y0) < 384: y0, y1 = max(0, min(y0, H_ - 384)), min(H_, max(y1, 384))
             box = (x0, y0, x1, y1)
-            sub = flux_refine(rough.crop(box), holes[y0:y1, x0:x1], prompt, int(j.get('seed', random.randint(0, 2**31))), None, view=(None if thin else img.crop(box)), grey=not thin)
+            sub = flux_refine(rough.crop(box), holes[y0:y1, x0:x1], prompt, int(j.get('seed', random.randint(0, 2**31))), None, view=img.crop(box), grey=True)
             filled = rough.copy(); filled.paste(sub, (x0, y0))
             T['crop'] = f'{x1 - x0}x{y1 - y0}'
         except Exception as e:
-            print('flux failed, keeping the LaMa fill:', e, flush=True)
+            print('flux failed:', e, flush=True)
         T['flux'] = round(time.time() - t, 2); t = time.time()
     pred = predict_depth(filled, float(j['focal'])); T['depth'] = round(time.time() - t, 2); t = time.time()
     if pred.shape != (H_, W): pred = np.asarray(Image.fromarray(pred).resize((W, H_), Image.BILINEAR))
@@ -298,7 +288,7 @@ def max_filter(a, r):
 
 def view_depth(j):
     """Depth for exactly what the user's camera sees: the visible part of the backdrop (alpha > 0), with the camera's
-    own focal length. Returns the crop box, a depth grid for it, and a back layer (objects removed by LaMa)."""
+    own focal length. Returns the crop box and a depth grid for it (no AI back layer)."""
     T = {}; t = time.time()
     im = b64png(j['image']).convert('RGBA')
     W, H = im.size
@@ -312,20 +302,10 @@ def view_depth(j):
     cw, ch = rgb.size
     gw = min(512, cw); gh = max(2, round(gw * ch / cw))
     Dg = np.asarray(Image.fromarray(D).resize((gw, gh), Image.BILINEAR), dtype=np.float32)
-    # back layer: things noticeably closer than their surroundings get removed and filled in
-    R = max(6, gw // 24)
-    far_around = max_filter(Dg, R)
-    fg = Dg < far_around * 0.88
-    fg = np.asarray(Image.fromarray((fg * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5))) > 127
-    bgD = np.where(fg, blur(np.where(fg, far_around, Dg), max(2, R // 2)), Dg)
-    bgD = np.maximum(bgD, Dg)
-    fgfull = np.asarray(Image.fromarray((fg * 255).astype(np.uint8)).resize((cw, ch), Image.NEAREST)) > 127
-    bg = lama_fill(rgb, fgfull); T['lama'] = round(time.time() - t, 2)
     if dev.type == 'cuda': torch.cuda.empty_cache()
     return {'box': [x0, y0, x1, y1], 'W': W, 'H': H, 'gw': gw, 'gh': gh, 'seconds': T,
             'depth': base64.b64encode(Dg.astype('<f4').tobytes()).decode(),
-            'bgdepth': base64.b64encode(bgD.astype('<f4').tobytes()).decode(),
-            'image': png64(crop), 'bg': png64(bg)}
+            'image': png64(crop)}
 
 
 def depth_only(j):
