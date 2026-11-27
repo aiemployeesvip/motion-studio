@@ -528,6 +528,15 @@ function studioApi(): Plugin {
               if (existsSync(PD)) for (const f of readdirSync(PD)) { try { unlinkSync(join(PD, f)) } catch {} }
               return json(res, { ok: true })
             }
+            if (req.method === 'POST' && path === '/api/room/fixframe') { // "fix and sharpen" the frame the camera sees
+              const body = (await readBody(req, 60 * 1024 * 1024)).toString()
+              clearTimeout(G.__roomIdleTimer)
+              await freeAllVramForRoom()
+              if (!(await ensureRoomBuilder())) { restoreAfterRoom(); return json(res, { error: 'The image model did not start (see logs/comfyui.log)' }, 503) }
+              const r = await fetch(`${ROOM_URL}/fixframe`, { method: 'POST', headers: { 'content-type': 'application/json' }, body }).then(r => r.json()).catch(e => ({ error: String(e) }))
+              restoreAfterRoom()
+              return json(res, r, r.error ? 500 : 200)
+            }
             if (req.method === 'POST' && path === '/api/room/extend') {
               const body = JSON.parse((await readBody(req, 200 * 1024 * 1024)).toString())
               clearTimeout(G.__roomIdleTimer)

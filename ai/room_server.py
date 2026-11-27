@@ -206,6 +206,7 @@ class H(BaseHTTPRequestHandler):
             j = json.loads(self.rfile.read(n))
             if self.path.startswith('/extend'): return self.send(200, extend(j))
             if self.path.startswith('/viewdepth'): return self.send(200, view_depth(j))
+            if self.path.startswith('/fixframe'): return self.send(200, fix_frame(j))
             if self.path.startswith('/depth'): return self.send(200, depth_only(j))
             self.send(404, {'error': 'not found'})
         except Exception as e:
@@ -306,6 +307,19 @@ def view_depth(j):
     return {'box': [x0, y0, x1, y1], 'W': W, 'H': H, 'gw': gw, 'gh': gh, 'seconds': T,
             'depth': base64.b64encode(Dg.astype('<f4').tobytes()).decode(),
             'image': png64(crop)}
+
+
+FIX_PROMPT = ('Fix and sharpen this image. Remove smears, stretched streaks, warped or bent edges, blur, black gaps and '
+              'any glitches. Keep the same room, objects, layout, perspective, colours, lighting and art style exactly as they are.')
+
+
+def fix_frame(j):
+    """FLUX.2 klein pass over the whole frame the camera sees: just "fix and sharpen it"."""
+    t = time.time()
+    img = b64png(j['image']).convert('RGB')
+    full = np.ones((img.height, img.width), dtype=bool)
+    out = flux_refine(img, full, j.get('prompt') or FIX_PROMPT, int(j.get('seed', 7)), None, view=img, grey=False)
+    return {'image': png64(out), 'seconds': round(time.time() - t, 2)}
 
 
 def depth_only(j):

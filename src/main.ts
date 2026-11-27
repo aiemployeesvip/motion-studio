@@ -936,6 +936,41 @@ async function fillView(auto = false, quietIfNothing = false) {
   }
   finally { filling = false; lastFilledPose = poseKey() }
 }
+// ---------- ✨ AI-fix the view: after every move, FLUX fixes and sharpens the frame and shows it on top ----------
+const aiFix = $<HTMLInputElement>('aiFix')
+aiFix.checked = prefs.aiFix ?? true
+aiFix.onchange = () => { prefs.aiFix = aiFix.checked; savePrefs(); if (!aiFix.checked) hideFixed() }
+const fixedImg = document.createElement('img'); fixedImg.className = 'ai-fixed'; fixedImg.hidden = true
+const fixedTag = document.createElement('div'); fixedTag.className = 'ai-fixed-tag'; fixedTag.hidden = true
+$('viewport').append(fixedImg, fixedTag)
+const camKey = () => stage.camera.position.toArray().concat(stage.controls.target.toArray(), [stage.persp.fov]).map(n => n.toFixed(4)).join(',')
+let fixBusy = false, fixShownFor = '', fixMoved = 0, fixLastKey = ''
+function hideFixed() { fixedImg.hidden = true; fixShownFor = '' }
+function tag(text: string, on = true) { fixedTag.textContent = text; fixedTag.hidden = !on }
+async function runFix() {
+  const key = camKey()
+  const shot = stage.snapshot(960) // exactly what you see (the window crop included, no characters' stand-ins)
+  if (!shot) return
+  const cap = { image: shot }
+  fixBusy = true
+  const t0 = performance.now()
+  tag('✨ fixing this view…')
+  try {
+    const r = await fetch(`/api/room/fixframe?name=${encodeURIComponent(ui.bgImage.value)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ image: cap.image.split(',')[1] }) }).then(r => r.json()).catch(e => ({ error: String(e) }))
+    if (r.error) { tag(`AI fix failed: ${r.error}`); return }
+    if (camKey() !== key) { tag('', false); return } // you moved while it worked: that result is for an old view
+    fixedImg.src = `data:image/png;base64,${r.image}`; fixedImg.hidden = false; fixShownFor = key
+    tag(`✨ AI-fixed in ${((performance.now() - t0) / 1000).toFixed(1)} s · move to go back to live 3D`)
+  }
+  finally { fixBusy = false }
+}
+window.setInterval(() => {
+  const key = camKey()
+  if (key !== fixLastKey) { fixLastKey = key; fixMoved = performance.now(); if (fixShownFor && key !== fixShownFor) { hideFixed(); tag('', false) } return }
+  if (!aiFix.checked || fixBusy || !stage.backdrop.depth || !stage.hasDepthRoom || (stage as any).tween) return
+  if (performance.now() - fixMoved > 600 && fixShownFor !== key) { fixShownFor = key; runFix() }
+}, 200)
+
 // ---------- remember the view you're looking through (so a reload puts you back exactly there) ----------
 function restoreCamera(): boolean {
   const v = prefs.lastView
