@@ -166,6 +166,7 @@
         </div>
         <label class="check" title="Rebuild the picture as a 3D room from its depth (Depth Pro 2) — she can stand in it and walk behind things"><input id="bdDepth" type="checkbox" /> 3D from this view</label>
         <label class="check" title="Every time you stop moving, FLUX fixes and sharpens the frame you're looking at and shows it over the view"><input id="aiFix" type="checkbox" checked /> ✨ AI-fix the view after every move</label>
+        <label class="slider" title="Image-to-image: how much of your frame FLUX may redraw. Low = almost untouched, high = repairs more but changes more">Fix strength <input id="aiFixStr" type="range" min="0.15" max="0.8" step="0.05" value="0.4" /><output id="aiFixStrv">0.40</output></label>
         <p class="hint">Frame the picture the way you want it, then tick this: the depth is made from exactly what you see, and your camera stays put.</p>
         <div id="bdDepthBox" class="bdmatch" hidden>
           <label class="slider" title="Make the whole room bigger or smaller around her">Room size <input id="bdDS" type="range" min="0.4" max="2.5" step="0.01" /><output id="bdDSv"></output></label>

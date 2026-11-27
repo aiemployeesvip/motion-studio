@@ -313,12 +313,55 @@ FIX_PROMPT = ('Fix and sharpen this image. Remove smears, stretched streaks, war
               'any glitches. Keep the same room, objects, layout, perspective, colours, lighting and art style exactly as they are.')
 
 
+def flux_img2img(img: Image.Image, prompt: str, denoise: float, seed: int, steps: int = 8) -> Image.Image:
+    """Image-to-image: start from THIS image's own latent and only re-noise it part of the way (denoise),
+    so layout, objects and colours stay; FLUX only redraws the damaged detail. The image is also the reference."""
+    W, H = img.size
+    k = min(1.0, (float(os.environ.get('ROOM_FLUX_MP', '0.6')) * 1e6 / (W * H)) ** 0.5)
+    WW, HH = max(16, round(W * k / 16) * 16), max(16, round(H * k / 16) * 16)
+    name = f'fix-{uuid.uuid4().hex[:8]}.png'
+    upload(img.resize((WW, HH), Image.LANCZOS), name)
+    wf = {
+        '1': {'class_type': 'LoadImage', 'inputs': {'image': name}},
+        '3': {'class_type': 'UNETLoader', 'inputs': {'unet_name': 'flux-2-klein-4b-fp8.safetensors', 'weight_dtype': 'default'}},
+        '6': {'class_type': 'CLIPLoader', 'inputs': {'clip_name': 'qwen_3_4b_fp4_flux2.safetensors', 'type': 'flux2', 'device': 'default'}},
+        '7': {'class_type': 'VAELoader', 'inputs': {'vae_name': 'flux2-vae.safetensors'}},
+        '10': {'class_type': 'VAEEncode', 'inputs': {'pixels': ['1', 0], 'vae': ['7', 0]}},
+        '8': {'class_type': 'CLIPTextEncode', 'inputs': {'clip': ['6', 0], 'text': prompt}},
+        '9': {'class_type': 'ReferenceLatent', 'inputs': {'conditioning': ['8', 0], 'latent': ['10', 0]}},
+        '14': {'class_type': 'BasicGuider', 'inputs': {'model': ['3', 0], 'conditioning': ['9', 0]}},
+        '16': {'class_type': 'Flux2Scheduler', 'inputs': {'steps': steps, 'width': WW, 'height': HH}},
+        '19': {'class_type': 'SplitSigmasDenoise', 'inputs': {'sigmas': ['16', 0], 'denoise': denoise}},
+        '17': {'class_type': 'KSamplerSelect', 'inputs': {'sampler_name': 'euler'}},
+        '18': {'class_type': 'RandomNoise', 'inputs': {'noise_seed': seed}},
+        # start from the image's own latent, run only the low-noise end of the schedule
+        '11': {'class_type': 'SamplerCustomAdvanced', 'inputs': {'noise': ['18', 0], 'guider': ['14', 0], 'sampler': ['17', 0], 'sigmas': ['19', 1], 'latent_image': ['10', 0]}},
+        '12': {'class_type': 'VAEDecode', 'inputs': {'samples': ['11', 0], 'vae': ['7', 0]}},
+        '13': {'class_type': 'SaveImage', 'inputs': {'images': ['12', 0], 'filename_prefix': 'motion-studio/fix'}},
+    }
+    pid = json.loads(comfy('/prompt', json.dumps({'prompt': wf, 'client_id': 'motion-studio-fix'}).encode(), {'Content-Type': 'application/json'}))['prompt_id']
+    t0 = time.time()
+    while time.time() - t0 < 240:
+        time.sleep(0.2)
+        h = json.loads(comfy(f'/history/{pid}')).get(pid)
+        if not h: continue
+        st = h.get('status', {})
+        if st.get('status_str') == 'error':
+            msgs = [m for m in st.get('messages', []) if m[0] == 'execution_error']
+            raise RuntimeError(msgs[0][1].get('exception_message') if msgs else 'ComfyUI error')
+        outs = h.get('outputs', {}).get('13', {}).get('images')
+        if outs:
+            o = outs[0]
+            png = comfy('/view?' + urllib.parse.urlencode({'filename': o['filename'], 'subfolder': o.get('subfolder', ''), 'type': o.get('type', 'output')}))
+            return Image.open(io.BytesIO(png)).convert('RGB').resize((W, H), Image.LANCZOS)
+    raise RuntimeError('FLUX took too long')
+
+
 def fix_frame(j):
-    """FLUX.2 klein pass over the whole frame the camera sees: just "fix and sharpen it"."""
+    """Image-to-image "fix and sharpen" of exactly the frame in the viewport."""
     t = time.time()
     img = b64png(j['image']).convert('RGB')
-    full = np.ones((img.height, img.width), dtype=bool)
-    out = flux_refine(img, full, j.get('prompt') or FIX_PROMPT, int(j.get('seed', 7)), None, view=img, grey=False)
+    out = flux_img2img(img, j.get('prompt') or FIX_PROMPT, float(j.get('denoise', 0.4)), int(j.get('seed', 7)))
     return {'image': png64(out), 'seconds': round(time.time() - t, 2)}
 
 

@@ -939,6 +939,9 @@ async function fillView(auto = false, quietIfNothing = false) {
 // ---------- ✨ AI-fix the view: after every move, FLUX fixes and sharpens the frame and shows it on top ----------
 const aiFix = $<HTMLInputElement>('aiFix')
 aiFix.checked = prefs.aiFix ?? true
+const aiFixStr = $<HTMLInputElement>('aiFixStr'), aiFixStrv = $('aiFixStrv')
+aiFixStr.value = String(prefs.aiFixStrength ?? 0.4); aiFixStrv.textContent = Number(aiFixStr.value).toFixed(2)
+aiFixStr.oninput = () => { aiFixStrv.textContent = Number(aiFixStr.value).toFixed(2); prefs.aiFixStrength = Number(aiFixStr.value); savePrefs(); fixShownFor = '' }
 aiFix.onchange = () => { prefs.aiFix = aiFix.checked; savePrefs(); if (!aiFix.checked) hideFixed() }
 const fixedImg = document.createElement('img'); fixedImg.className = 'ai-fixed'; fixedImg.hidden = true
 const fixedTag = document.createElement('div'); fixedTag.className = 'ai-fixed-tag'; fixedTag.hidden = true
@@ -956,7 +959,7 @@ async function runFix() {
   const t0 = performance.now()
   tag('✨ fixing this view…')
   try {
-    const r = await fetch(`/api/room/fixframe?name=${encodeURIComponent(ui.bgImage.value)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ image: cap.image.split(',')[1] }) }).then(r => r.json()).catch(e => ({ error: String(e) }))
+    const r = await fetch(`/api/room/fixframe?name=${encodeURIComponent(ui.bgImage.value)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ image: cap.image.split(',')[1], denoise: Number(aiFixStr.value) }) }).then(r => r.json()).catch(e => ({ error: String(e) }))
     if (r.error) { tag(`AI fix failed: ${r.error}`); return }
     if (camKey() !== key) { tag('', false); return } // you moved while it worked: that result is for an old view
     fixedImg.src = `data:image/png;base64,${r.image}`; fixedImg.hidden = false; fixShownFor = key
