@@ -903,8 +903,8 @@ export class Stage {
   lookFromPanoCentre() {
     const h = this.panoRoom && this.backdrop.panoProjection !== 'dome' ? this.panoRoom.floor : (this.backdrop.panoHeight ?? 1.2)
     if (this.isOrtho) this.toggleOrtho(false)
-    this.killInertia(); this.setLens(70)
-    this.tween = { t: 0, dur: 0.6, fromPos: this.camera.position.clone(), toPos: new Vector3(0, h, 0.05), fromTarget: this.controls.target.clone(), toTarget: new Vector3(0, h, -1) }
+    this.killInertia(); this.setLens(60)   // tested best of 5: wide 60°, eye at camera height, looking slightly down at the cast 1.6 m ahead
+    this.tween = { t: 0, dur: 0.6, fromPos: this.camera.position.clone(), toPos: new Vector3(0, h, 0.05), fromTarget: this.controls.target.clone(), toTarget: new Vector3(0, h - 0.17, -1.6) }
   }
   /** Move the view to where the picture was taken from (that's where the 3D room looks perfect). */
   lookThroughPhoto(at?: Vector3) {
