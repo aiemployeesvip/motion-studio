@@ -24,6 +24,8 @@ export interface BackdropPlacement {
   /** "3D room": the picture rebuilt in 3D from its depth map (Depth Pro 2); x/z/turn = where its camera stood */
   depth?: boolean
   depthScale?: number
+  /** where the 3D room's picture camera stands (its own spot, so the flat backdrop's placement is never overwritten) */
+  room?: { x: number, z: number, turn: number }
 }
 
 /** Depth map from /api/depth: metres per pixel (top row first) + the floor the model found. */
@@ -598,6 +600,29 @@ export class Stage {
   resetBackdropShape() { delete this.backdrop.width; this.applyBackdrop(); this.onBackdropMoved?.() }
 
   // ---------- 3D room from a depth map ----------
+  /** The room's picture-camera spot on the floor (falls back to the backdrop's, for rooms saved before it had its own). */
+  private get roomPose() { const b = this.backdrop; return b.room ?? { x: b.x, z: b.z, turn: b.turn } }
+  /**
+   * Line the 3D room up with the flat backdrop exactly as it's placed and sized: the picture's camera goes where its
+   * frame covers the backdrop rectangle, the room is scaled so its floor is the stage floor, and from that camera
+   * the room looks the same as the flat picture did.
+   */
+  alignRoomToPanel() {
+    const di = this.depthInfo, b = this.backdrop
+    if (!di) return
+    const tanH = Math.tan(di.vfov * Math.PI / 360)
+    const fwd = new Vector3(0, 0, -1).applyQuaternion(di.level)
+    const pitch = Math.asin(Math.max(-1, Math.min(1, -fwd.y))) // how far the picture's camera looked down
+    const H = b.height
+    const D = H / (2 * tanH)                                   // distance at which the picture's frame is H tall
+    const th = b.turn * Math.PI / 180
+    const normal = new Vector3(Math.sin(th), 0, Math.cos(th))  // the side of the backdrop facing the stage
+    const foot = new Vector3(b.x, 0, b.z).addScaledVector(normal, D * Math.cos(pitch))
+    const camY = H / 2 + D * Math.sin(pitch)
+    b.room = { x: +foot.x.toFixed(3), z: +foot.z.toFixed(3), turn: b.turn }
+    b.depthScale = +(camY / di.camHeight).toFixed(4)
+    this.applyBackdrop()
+  }
   get hasDepthRoom() { return Boolean(this.depthRoom) }
   /** Build (or clear) the 3D room. Geometry is levelled so the floor is y = 0 and the photo's camera sits at (0, camHeight, 0) looking down -z. */
   async setDepth(dd: DepthData | null) {
@@ -684,12 +709,11 @@ export class Stage {
    * Put the room around a spot (her feet) and look at it through the picture's own camera.
    * yawDeg = which way the camera faces (0 = looking down -z); default keeps the current turn.
    */
-  fitDepthRoom(feet: Vector3, yawDeg = this.backdrop.turn) {
+  fitDepthRoom(feet: Vector3, yawDeg = this.roomPose.turn) {
     if (!this.depthInfo) return
     const k = this.backdrop.depthScale ?? 1, th = yawDeg * Math.PI / 180
     const a = this.depthInfo.anchor.clone().multiplyScalar(k).applyAxisAngle(new Vector3(0, 1, 0), th)
-    this.backdrop.turn = Math.round(yawDeg)
-    this.backdrop.x = +(feet.x - a.x).toFixed(3); this.backdrop.z = +(feet.z - a.z).toFixed(3)
+    this.backdrop.room = { x: +(feet.x - a.x).toFixed(3), z: +(feet.z - a.z).toFixed(3), turn: Math.round(yawDeg) }
     this.applyBackdrop()
     this.lookThroughPhoto(feet)
   }
@@ -700,7 +724,8 @@ export class Stage {
   frameFromPhoto(feet: Vector3, height = 1.6) {
     if (!this.depthInfo) return
     const k = this.backdrop.depthScale ?? 1
-    const cam = new Vector3(this.backdrop.x, this.depthInfo.camHeight * k, this.backdrop.z)
+    const rp = this.roomPose
+    const cam = new Vector3(rp.x, this.depthInfo.camHeight * k, rp.z)
     const target = feet.clone().setY(height * 0.52)
     const dist = cam.distanceTo(target)
     const fov = 2 * Math.atan(height * 0.62 / dist) * 180 / Math.PI // head-to-toe plus a little room
@@ -712,8 +737,9 @@ export class Stage {
   /** Move the view to where the picture was taken from (that's where the 3D room looks perfect). */
   lookThroughPhoto(at?: Vector3) {
     if (!this.depthInfo) return
-    const k = this.backdrop.depthScale ?? 1, th = this.backdrop.turn * Math.PI / 180
-    const cam = new Vector3(this.backdrop.x, this.depthInfo.camHeight * k, this.backdrop.z)
+    const rp = this.roomPose
+    const k = this.backdrop.depthScale ?? 1, th = rp.turn * Math.PI / 180
+    const cam = new Vector3(rp.x, this.depthInfo.camHeight * k, rp.z)
     // exactly the direction the picture's camera looked (including its tilt), so this view lines up with the picture
     const fwd = new Vector3(0, 0, -1).applyQuaternion(this.depthInfo.level).applyAxisAngle(new Vector3(0, 1, 0), th)
     const dist = at ? Math.max(1, cam.clone().setY(0).distanceTo(at.clone().setY(0))) : 3
@@ -729,7 +755,8 @@ export class Stage {
     if (room) {
       room.visible = on
       const k = b.depthScale ?? 1
-      room.position.set(b.x, 0, b.z); room.rotation.set(0, b.turn * Math.PI / 180, 0); room.scale.setScalar(k)
+      const rp = this.roomPose
+      room.position.set(rp.x, 0, rp.z); room.rotation.set(0, rp.turn * Math.PI / 180, 0); room.scale.setScalar(k)
     }
     this.helpers.visible = this.helpersWanted && !on // the grid would draw over the room's own floor
     if (on) { this.backdropMesh!.visible = false; if (this.floorCard) this.floorCard.visible = false; if (this.backdropSel) this.selectBackdrop(false) }

@@ -779,6 +779,7 @@ async function loadDepth(name: string): Promise<boolean> {
   const bg = bgBin ? { buf: new Float32Array(bgBin), image: `/api/depth/bg-image?${q}&v=${meta.layerSeconds ?? 0}` } : undefined
   await stage.setDepth({ ...meta, buf: new Float32Array(bin), bg })
   await loadPatches(name)
+  if (stage.backdrop.depth && !stage.backdrop.room) { stage.alignRoomToPanel(); showBackdropPlacement() } // rooms made before they had their own spot
   if (stage.backdrop.depth) stage.lookThroughPhoto() // start where the picture was taken: the view matches the picture
   return true
 }
@@ -796,8 +797,9 @@ room.chk.onchange = async () => {
     room.chk.disabled = false
     if (!ok) { room.chk.checked = false; return }
     stage.backdrop.depth = true
-    stage.fitDepthRoom(feetOf(), viewYaw())
-    note('The picture is a 3D room now — she’s standing in it', 'ok')
+    stage.alignRoomToPanel() // the room lines up with the backdrop exactly as you placed and sized it
+    stage.lookThroughPhoto()
+    note('The picture is a 3D room now, lined up with your backdrop — orbit to see the depth', 'ok')
   }
   else { stage.backdrop.depth = false; stage.placeBackdrop({}) }
   showBackdropPlacement()
