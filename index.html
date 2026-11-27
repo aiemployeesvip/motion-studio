@@ -164,7 +164,8 @@
           <div class="row gap"><button id="bdGuess" class="ghost" title="Look at the picture and guess where its floor starts">🔍 Find the floor</button><button id="bdSync" class="ghost" title="Line the picture's floor up with the camera you're looking through now">📐 Match to this view</button></div>
           <p class="hint">Slide the floor line until her feet stand on the floor in the picture. Look through the camera you'll record with and press “Match to this view” (Shift+Space does it for you).</p>
         </div>
-        <label class="check" title="Rebuild the picture as a 3D room from its depth (Depth Pro 2) — she can stand in it and walk behind things"><input id="bdDepth" type="checkbox" /> 3D room from the picture</label>
+        <label class="check" title="Rebuild the picture as a 3D room from its depth (Depth Pro 2) — she can stand in it and walk behind things"><input id="bdDepth" type="checkbox" /> 3D from this view</label>
+        <p class="hint">Frame the picture the way you want it, then tick this: the depth is made from exactly what you see, and your camera stays put.</p>
         <div id="bdDepthBox" class="bdmatch" hidden>
           <label class="slider" title="Make the whole room bigger or smaller around her">Room size <input id="bdDS" type="range" min="0.4" max="2.5" step="0.01" /><output id="bdDSv"></output></label>
           <div class="row gap"><button id="bdPut" class="ghost" title="Move the room so she stands on its floor, in front of the camera">🧍 Put her in the room</button><button id="bdLook" class="ghost" title="Jump to where the picture was taken from — the room looks perfect from there">📷 Look through the picture</button></div>

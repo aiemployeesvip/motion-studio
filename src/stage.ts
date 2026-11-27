@@ -599,6 +599,138 @@ export class Stage {
   /** Undo any stretching: back to the picture's own shape (same height). */
   resetBackdropShape() { delete this.backdrop.width; this.applyBackdrop(); this.onBackdropMoved?.() }
 
+  // ---------- 3D from exactly what the camera sees ----------
+  /** the camera a "3D from this view" room was made from (looking through it shows exactly what was framed) */
+  private viewSource?: { pos: Vector3, target: Vector3, fov: number }
+  /**
+   * The flat backdrop exactly as the camera sees it right now — nothing else (no characters, grid, floor or
+   * background; outside the picture stays transparent). This is what the depth is made from.
+   */
+  captureBackdropView(maxW = 1280) {
+    if (!this.backdropMesh?.visible || this.isOrtho) return null
+    const cam = this.persp
+    const cw = this.renderer.domElement.width, ch = this.renderer.domElement.height
+    const w = Math.min(maxW, cw), h = Math.max(16, Math.round(w * ch / cw))
+    const hidden: Object3D[] = []
+    for (const o of this.world.children) if (o !== this.backdropMesh && o.visible) { o.visible = false; hidden.push(o) }
+    const others = [this.helpers, this.camGroup, this.floorMesh, this.portalMesh].filter(Boolean) as Object3D[]
+    const was = others.map(o => o.visible); others.forEach(o => { o.visible = false })
+    const bg = this.scene.background; this.scene.background = null
+    const clear = new Color(); this.renderer.getClearColor(clear); const clearA = this.renderer.getClearAlpha()
+    this.renderer.setClearColor(0x000000, 0)
+    const rt = new WebGLRenderTarget(w, h, { type: UnsignedByteType, stencilBuffer: true }); rt.texture.colorSpace = SRGBColorSpace
+    const px = new Uint8Array(w * h * 4)
+    try { this.renderer.setRenderTarget(rt); this.renderer.clear(); this.renderer.render(this.scene, cam); this.renderer.readRenderTargetPixels(rt, 0, 0, w, h, px) }
+    finally {
+      this.renderer.setRenderTarget(null); rt.dispose(); this.renderer.setClearColor(clear, clearA)
+      hidden.forEach(o => { o.visible = true }); others.forEach((o, i) => { o.visible = was[i] }); this.scene.background = bg
+    }
+    const c = document.createElement('canvas'); c.width = w; c.height = h
+    const g = c.getContext('2d')!, im = g.createImageData(w, h)
+    for (let y = 0; y < h; y++) im.data.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4) // WebGL rows are bottom-up
+    g.putImageData(im, 0, 0)
+    cam.updateMatrixWorld(true)
+    const t = this.controls.target
+    return {
+      image: c.toDataURL('image/png'), w, h, fov: cam.fov, focal: h / 2 / Math.tan(cam.fov * Math.PI / 360),
+      cam: cam.matrixWorld.toArray(), target: [t.x, t.y, t.z] as [number, number, number],
+    }
+  }
+  /**
+   * Build the 3D room from a captured view: every pixel goes back out along its own camera ray to its depth, so from
+   * that camera the room looks exactly like what was framed. A back layer (objects removed, filled in) sits behind.
+   */
+  async buildViewRoom(v: { crop: string, bg: string, depth: Float32Array, bgdepth: Float32Array, box: number[], W: number, H: number, gw: number, gh: number, focal: number, cam: number[], fov: number, target: number[] }) {
+    await this.setDepth(null)
+    if (!this.backdropMesh) return
+    const camM = new Matrix4().fromArray(v.cam)
+    const [x0, y0, x1, y1] = v.box, cw = x1 - x0, ch = y1 - y0
+    const { gw, gh, focal, W, H } = v
+    const build = (buf: Float32Array, cut: number, push = 1) => {
+      const pos = new Float32Array(gw * gh * 3), uv = new Float32Array(gw * gh * 2), p = new Vector3()
+      for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+        const i = gy * gw + gx, D = buf[i] * push
+        const px = x0 + (gx + 0.5) / gw * cw, py = y0 + (gy + 0.5) / gh * ch
+        p.set((px - W / 2) / focal * D, -(py - H / 2) / focal * D, -D).applyMatrix4(camM)
+        pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z
+        uv[i * 2] = (gx + 0.5) / gw; uv[i * 2 + 1] = 1 - (gy + 0.5) / gh
+      }
+      const idx: number[] = [], cutIdx: number[] = []
+      const ok = (a: number, b: number, c: number) => { const lo = Math.min(buf[a], buf[b], buf[c]), hi = Math.max(buf[a], buf[b], buf[c]); return lo > 0 && hi / lo < cut }
+      for (let gy = 0; gy < gh - 1; gy++) for (let gx = 0; gx < gw - 1; gx++) {
+        const a = gy * gw + gx, b = a + 1, c = a + gw, d = c + 1
+        ;(ok(a, c, b) ? idx : cutIdx).push(a, c, b)
+        ;(ok(b, c, d) ? idx : cutIdx).push(b, c, d)
+      }
+      const geo = (ix: number[]) => { const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new Float32BufferAttribute(uv, 2)); g.setIndex(ix); return g }
+      return { g: geo(idx), gc: geo(cutIdx) }
+    }
+    const load = async (url: string) => { const t = await new TextureLoader().loadAsync(url); t.colorSpace = SRGBColorSpace; t.anisotropy = this.renderer.capabilities.getMaxAnisotropy(); return t }
+    const [ftex, btex] = await Promise.all([load(v.crop), load(v.bg)])
+    const group = new Group(); group.name = 'backdrop-room'; group.userData.viewRoom = true
+    const front = build(v.depth, 1.08)
+    const fm = new Mesh(front.g, new MeshBasicMaterial({ map: ftex, side: DoubleSide, toneMapped: false, transparent: true, alphaTest: 0.5 }))
+    fm.material.userData.roomRole = 'surface'; fm.userData.ownMaterial = true; fm.raycast = () => {}
+    const cm = new Mesh(front.gc, new MeshBasicMaterial({ map: ftex, side: DoubleSide, toneMapped: false, transparent: true, alphaTest: 0.5 }))
+    cm.material.userData.roomRole = 'crack'; cm.renderOrder = 5; cm.userData.ownMaterial = true; cm.userData.keepMap = true; cm.raycast = () => {}
+    const back = build(v.bgdepth, 1.6, 1.003)
+    const bm = new Mesh(back.g, new MeshBasicMaterial({ map: btex, side: DoubleSide, toneMapped: false }))
+    bm.material.userData.roomRole = 'surface'; bm.userData.ownMaterial = true; bm.raycast = () => {}
+    group.add(fm, cm, bm)
+    this.world.add(group)
+    this.depthRoom = group
+    const camPos = new Vector3().setFromMatrixPosition(camM)
+    this.viewSource = { pos: camPos, target: new Vector3(...(v.target as [number, number, number])), fov: v.fov }
+    this.depthInfo = undefined
+    this.applyBackdrop()
+  }
+
+  // ---------- the backdrop as a window into the 3D room ----------
+  /** Show the 3D room only through the backdrop's rectangle (like looking through a window). */
+  portalOn = true
+  private portalMesh?: Mesh
+  setPortal(on: boolean) { this.portalOn = on; this.applyRoomStencil() }
+  /**
+   * Stencil bits: 2 = inside the backdrop's frame (drawn first by an invisible copy of the backdrop rectangle),
+   * 1 = a real room surface covers this pixel. Surfaces only draw inside the frame; the edge-crack filler only
+   * draws inside the frame where no surface did.
+   */
+  private applyRoomStencil() {
+    const room = this.depthRoom
+    const active = Boolean(this.portalOn && room?.visible)
+    if (!this.portalMesh) {
+      this.portalMesh = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({
+        colorWrite: false, depthWrite: false, depthTest: false, side: DoubleSide,
+        stencilWrite: true, stencilFunc: AlwaysStencilFunc, stencilRef: 2, stencilWriteMask: 2, stencilZPass: ReplaceStencilOp,
+      }))
+      this.portalMesh.name = 'backdrop-window'
+      this.portalMesh.renderOrder = -10
+      this.portalMesh.raycast = () => {}
+      this.scene.add(this.portalMesh)
+    }
+    const img = this.bgTexture?.image as { width: number, height: number } | undefined
+    const b = this.backdrop
+    this.portalMesh.visible = active && Boolean(img?.width)
+    if (img?.width) {
+      const W = b.width ?? b.height * img.width / img.height
+      this.portalMesh.scale.set(W, b.height, 1)
+      this.portalMesh.position.set(b.x, b.height / 2, b.z)
+      this.portalMesh.rotation.set(0, b.turn * Math.PI / 180, 0)
+    }
+    const setup = (m: MeshBasicMaterial) => {
+      if (m.userData.roomRole === 'surface') {
+        m.stencilWrite = true; m.stencilFunc = EqualStencilFunc; m.stencilZPass = ReplaceStencilOp; m.stencilWriteMask = 1
+        m.stencilRef = active ? 3 : 1; m.stencilFuncMask = active ? 2 : 0
+      }
+      else if (m.userData.roomRole === 'crack') {
+        m.stencilWrite = true; m.stencilFunc = EqualStencilFunc; m.stencilZPass = KeepStencilOp; m.stencilWriteMask = 0
+        m.stencilRef = active ? 2 : 0; m.stencilFuncMask = active ? 3 : 1
+      }
+    }
+    room?.traverse(o => { if (o instanceof Mesh) setup(o.material as MeshBasicMaterial) })
+    if (this.backdropMesh) setup(this.backdropMesh.material as MeshBasicMaterial)
+  }
+
   // ---------- 3D room from a depth map ----------
   /** The room's picture-camera spot on the floor (falls back to the backdrop's, for rooms saved before it had its own). */
   private get roomPose() { const b = this.backdrop; return b.room ?? { x: b.x, z: b.z, turn: b.turn } }
@@ -629,7 +761,7 @@ export class Stage {
     if (this.depthRoom) {
       this.world.remove(this.depthRoom)
       this.depthRoom.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); if (o.userData.ownMaterial) { if (!o.userData.keepMap) (o.material as MeshBasicMaterial).map?.dispose(); (o.material as MeshBasicMaterial).dispose() } } })
-      this.depthRoom = undefined; this.depthInfo = undefined
+      this.depthRoom = undefined; this.depthInfo = undefined; this.viewSource = undefined
     }
     if (!dd || !this.backdropMesh) { this.applyBackdrop(); return }
     const { w, h } = dd
@@ -672,15 +804,15 @@ export class Stage {
     // without one, small jumps stretch so camera moves don't open holes.
     const front = build(dd.buf, dd.bg ? 1.08 : 1.35)
     // real surfaces mark the pixels they cover (stencil = 1)...
-    const mark = (m: MeshBasicMaterial) => { m.stencilWrite = true; m.stencilRef = 1; m.stencilFunc = AlwaysStencilFunc; m.stencilZPass = ReplaceStencilOp; return m }
+    const mark = (m: MeshBasicMaterial) => { m.userData.roomRole = 'surface'; return m }
     mark(this.backdropMesh.material as MeshBasicMaterial)
     const fm = new Mesh(front.g, this.backdropMesh.material)
     fm.raycast = () => {} // she walks in it; clicks go to the floor
     group.add(fm)
     // ...and the pieces cut at object edges only fill pixels nothing else covered: no cracks from the picture's
     // own viewpoint, and when the camera moves the real surfaces (and the filled-in back layer) still win
-    const crackMat = new MeshBasicMaterial({ map: (this.backdropMesh.material as MeshBasicMaterial).map, side: DoubleSide, toneMapped: false,
-      stencilWrite: true, stencilRef: 0, stencilFunc: EqualStencilFunc, stencilZPass: KeepStencilOp })
+    const crackMat = new MeshBasicMaterial({ map: (this.backdropMesh.material as MeshBasicMaterial).map, side: DoubleSide, toneMapped: false })
+    crackMat.userData.roomRole = 'crack'
     const cm = new Mesh(front.gc, crackMat)
     cm.renderOrder = 5; cm.userData.ownMaterial = true; cm.userData.keepMap = true; cm.raycast = () => {}
     group.add(cm)
@@ -695,6 +827,7 @@ export class Stage {
     }
     this.world.add(group)
     this.depthRoom = group
+    this.applyRoomStencil()
     const pos = front.pos
     // a good spot to stand: the floor a little in from the bottom-centre of the picture
     // a good spot to stand: on the floor 2.6 m straight ahead of the picture's camera (close enough to fill a shot)
@@ -736,6 +869,13 @@ export class Stage {
   }
   /** Move the view to where the picture was taken from (that's where the 3D room looks perfect). */
   lookThroughPhoto(at?: Vector3) {
+    if (this.viewSource) {
+      const v = this.viewSource
+      if (this.isOrtho) this.toggleOrtho(false)
+      this.killInertia(); this.setLens(v.fov)
+      this.tween = { t: 0, dur: 0.6, fromPos: this.camera.position.clone(), toPos: v.pos.clone(), fromTarget: this.controls.target.clone(), toTarget: v.target.clone() }
+      return
+    }
     if (!this.depthInfo) return
     const rp = this.roomPose
     const k = this.backdrop.depthScale ?? 1, th = rp.turn * Math.PI / 180
@@ -755,8 +895,10 @@ export class Stage {
     if (room) {
       room.visible = on
       const k = b.depthScale ?? 1
-      const rp = this.roomPose
-      room.position.set(rp.x, 0, rp.z); room.rotation.set(0, rp.turn * Math.PI / 180, 0); room.scale.setScalar(k)
+      if (!room.userData.viewRoom) {
+        const rp = this.roomPose
+        room.position.set(rp.x, 0, rp.z); room.rotation.set(0, rp.turn * Math.PI / 180, 0); room.scale.setScalar(k)
+      }
     }
     this.helpers.visible = this.helpersWanted && !on // the grid would draw over the room's own floor
     if (on) { this.backdropMesh!.visible = false; if (this.floorCard) this.floorCard.visible = false; if (this.backdropSel) this.selectBackdrop(false) }
@@ -834,6 +976,7 @@ export class Stage {
     const w = Math.min(maxW, cw), h = Math.max(16, Math.round(w * ch / cw))
     const hidden: Object3D[] = []
     for (const o of this.world.children) if (o !== room && o.visible) { o.visible = false; hidden.push(o) }
+    const portal = this.portalOn; this.portalOn = false; this.applyRoomStencil()
     const helpers = this.helpers.visible, floor = this.floorMesh?.visible, bg = this.scene.background, cams = this.camGroup.visible
     this.camGroup.visible = false
     this.helpers.visible = false; if (this.floorMesh) this.floorMesh.visible = false; this.scene.background = null
@@ -855,6 +998,7 @@ export class Stage {
       this.renderer.setClearColor(clear, clearA)
       for (const o of hidden) o.visible = true
       this.helpers.visible = helpers; if (this.floorMesh && floor !== undefined) this.floorMesh.visible = floor; this.scene.background = bg; this.camGroup.visible = cams
+      this.portalOn = portal; this.applyRoomStencil()
     }
     // WebGL rows come bottom-up: flip, and collect holes
     const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h
@@ -930,13 +1074,15 @@ export class Stage {
     geo.setAttribute('position', new Float32BufferAttribute(pos, 3))
     geo.setAttribute('uv', new Float32BufferAttribute(uv, 2))
     geo.setIndex(idx)
-    const mesh = new Mesh(geo, new MeshBasicMaterial({ map: tex, side: DoubleSide, toneMapped: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4, stencilWrite: true, stencilRef: 1, stencilFunc: AlwaysStencilFunc, stencilZPass: ReplaceStencilOp }))
+    const mesh = new Mesh(geo, new MeshBasicMaterial({ map: tex, side: DoubleSide, toneMapped: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4, }))
+    ;(mesh.material as MeshBasicMaterial).userData.roomRole = 'surface'
     mesh.name = `room-patch-${id}`
     mesh.userData.ownMaterial = true
     mesh.raycast = () => {}
     const old = room.getObjectByName(mesh.name)
     if (old instanceof Mesh) { room.remove(old); old.geometry.dispose(); (old.material as MeshBasicMaterial).map?.dispose(); (old.material as MeshBasicMaterial).dispose() }
     room.add(mesh)
+    this.applyRoomStencil()
   }
   clearRoomPatches() {
     const room = this.depthRoom; if (!room) return
@@ -1036,6 +1182,7 @@ export class Stage {
     }
     this.updateFloorCard()
     this.updateDepthRoom()
+    this.applyRoomStencil()
     this.fitBackground()
     this.scene.background = flat ? t! : this.bgColor
   }

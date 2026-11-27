@@ -183,6 +183,14 @@ function restoreAfterRoom() {
     if (roomVoicePaused) { roomVoicePaused = false; const script = join(homedir(), 'start-pinkie-voice.sh'); if (existsSync(script)) detached('bash', [script]) }
   }, 3 * 60 * 1000)
 }
+async function ensureRoomServer() {
+  if (!(await up(`${ROOM_URL}/health`))) {
+    const py = join(AI_HOME, 'ml-depth-pro-2/.venv/bin/python')
+    const log = join(DATA, 'logs/room-server.log')
+    detached('bash', ['-c', `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True exec "${py}" "${join(AI_DIR, 'room_server.py')}" >> "${log}" 2>&1`], AI_DIR)
+  }
+  return waitFor(() => up(`${ROOM_URL}/health`), 120000)
+}
 async function ensureRoomBuilder() {
   if (!(await up('http://127.0.0.1:8188/system_stats'))) {
     detached('bash', [join(AI_DIR, 'start_comfy.sh')])
@@ -460,6 +468,45 @@ function studioApi(): Plugin {
               }
             }
             return json(res, { ok: true, saved, seconds: Math.round((Date.now() - t0) / 1000) })
+          }
+
+          // ---- 3D from exactly what the camera sees (the backdrop as the user framed it) ----
+          if (path.startsWith('/api/depth/view')) {
+            const name = decodeURIComponent(url.searchParams.get('name') || '')
+            const img = name && inside(BACKDROPS, name)
+            if (!img || !existsSync(img)) return json(res, { error: 'No such backdrop image' }, 404)
+            const VD = join(BACKDROPS, '.depth', name.replace(/[\\/]/g, '__') + '.view')
+            const files: Record<string, string> = { crop: 'crop.png', bg: 'bg.png', depth: 'depth.f32', bgdepth: 'bgdepth.f32' }
+            if (req.method === 'GET' && path === '/api/depth/view') {
+              if (!existsSync(join(VD, 'meta.json'))) return json(res, { none: true })
+              return json(res, JSON.parse(readFileSync(join(VD, 'meta.json'), 'utf8')))
+            }
+            if (req.method === 'GET' && path === '/api/depth/view-file') {
+              const f = files[url.searchParams.get('f') || '']
+              if (!f || !existsSync(join(VD, f))) return json(res, { error: 'missing' }, 404)
+              res.writeHead(200, { 'content-type': f.endsWith('.png') ? 'image/png' : 'application/octet-stream', 'cache-control': 'no-store' }); return res.end(readFileSync(join(VD, f)))
+            }
+            if (req.method === 'DELETE' && path === '/api/depth/view') {
+              if (existsSync(VD)) for (const f of readdirSync(VD)) { try { unlinkSync(join(VD, f)) } catch {} }
+              return json(res, { ok: true })
+            }
+            if (req.method === 'POST' && path === '/api/depth/view') {
+              const body = JSON.parse((await readBody(req, 100 * 1024 * 1024)).toString())
+              clearTimeout(G.__roomIdleTimer)
+              await freeAllVramForRoom() // nothing else on the graphics card while building
+              if (!(await ensureRoomServer())) { restoreAfterRoom(); return json(res, { error: 'The depth service did not start (see logs/room-server.log)' }, 503) }
+              const r = await fetch(`${ROOM_URL}/viewdepth`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json()).catch(e => ({ error: String(e) }))
+              restoreAfterRoom()
+              if (r.error) return json(res, r, 500)
+              mkdirSync(VD, { recursive: true })
+              writeFileSync(join(VD, 'crop.png'), Buffer.from(r.image, 'base64'))
+              writeFileSync(join(VD, 'bg.png'), Buffer.from(r.bg, 'base64'))
+              writeFileSync(join(VD, 'depth.f32'), Buffer.from(r.depth, 'base64'))
+              writeFileSync(join(VD, 'bgdepth.f32'), Buffer.from(r.bgdepth, 'base64'))
+              const meta = { box: r.box, W: r.W, H: r.H, gw: r.gw, gh: r.gh, focal: body.focal, cam: body.cam, fov: body.fov, target: body.target, seconds: r.seconds, made: Date.now() }
+              writeFileSync(join(VD, 'meta.json'), JSON.stringify(meta))
+              return json(res, meta)
+            }
           }
 
           // ---- room builder: fill what a panned view can't see yet, and save it as a new piece of the room ----

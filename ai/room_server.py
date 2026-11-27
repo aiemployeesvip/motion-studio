@@ -215,6 +215,7 @@ class H(BaseHTTPRequestHandler):
             n = int(self.headers.get('content-length', 0))
             j = json.loads(self.rfile.read(n))
             if self.path.startswith('/extend'): return self.send(200, extend(j))
+            if self.path.startswith('/viewdepth'): return self.send(200, view_depth(j))
             if self.path.startswith('/depth'): return self.send(200, depth_only(j))
             self.send(404, {'error': 'not found'})
         except Exception as e:
@@ -283,6 +284,48 @@ def extend(j):
     if dev.type == 'cuda': torch.cuda.empty_cache()
     return {'job': job, 'image': png64(filled), 'depth': base64.b64encode(D.astype('<f4').tobytes()).decode(),
             'mask': png64(Image.fromarray((holes * 255).astype(np.uint8))), 'w': W, 'h': H_, 'seconds': T}
+
+
+def max_filter(a, r):
+    p = np.pad(a, r, mode='edge'); out = p.copy()
+    for k in range(1, r + 1):
+        out[:, r:-r] = np.maximum(out[:, r:-r], np.maximum(p[:, r - k:p.shape[1] - r - k], p[:, r + k:p.shape[1] - r + k]))
+    p2 = out.copy()
+    for k in range(1, r + 1):
+        out[r:-r, :] = np.maximum(out[r:-r, :], np.maximum(p2[r - k:p2.shape[0] - r - k, :], p2[r + k:p2.shape[0] - r + k, :]))
+    return out[r:-r, r:-r]
+
+
+def view_depth(j):
+    """Depth for exactly what the user's camera sees: the visible part of the backdrop (alpha > 0), with the camera's
+    own focal length. Returns the crop box, a depth grid for it, and a back layer (objects removed by LaMa)."""
+    T = {}; t = time.time()
+    im = b64png(j['image']).convert('RGBA')
+    W, H = im.size
+    a = np.asarray(im)[..., 3]
+    ys, xs = np.nonzero(a > 8)
+    if len(xs) < 100: raise RuntimeError('Nothing of the backdrop is in view')
+    x0, x1, y0, y1 = int(xs.min()), int(xs.max()) + 1, int(ys.min()), int(ys.max()) + 1
+    crop = im.crop((x0, y0, x1, y1))
+    rgb = Image.new('RGB', crop.size, (128, 128, 128)); rgb.paste(crop, mask=crop.split()[3])
+    D = predict_depth(rgb, float(j['focal'])); T['depth'] = round(time.time() - t, 2); t = time.time()
+    cw, ch = rgb.size
+    gw = min(512, cw); gh = max(2, round(gw * ch / cw))
+    Dg = np.asarray(Image.fromarray(D).resize((gw, gh), Image.BILINEAR), dtype=np.float32)
+    # back layer: things noticeably closer than their surroundings get removed and filled in
+    R = max(6, gw // 24)
+    far_around = max_filter(Dg, R)
+    fg = Dg < far_around * 0.88
+    fg = np.asarray(Image.fromarray((fg * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5))) > 127
+    bgD = np.where(fg, blur(np.where(fg, far_around, Dg), max(2, R // 2)), Dg)
+    bgD = np.maximum(bgD, Dg)
+    fgfull = np.asarray(Image.fromarray((fg * 255).astype(np.uint8)).resize((cw, ch), Image.NEAREST)) > 127
+    bg = lama_fill(rgb, fgfull); T['lama'] = round(time.time() - t, 2)
+    if dev.type == 'cuda': torch.cuda.empty_cache()
+    return {'box': [x0, y0, x1, y1], 'W': W, 'H': H, 'gw': gw, 'gh': gh, 'seconds': T,
+            'depth': base64.b64encode(Dg.astype('<f4').tobytes()).decode(),
+            'bgdepth': base64.b64encode(bgD.astype('<f4').tobytes()).decode(),
+            'image': png64(crop), 'bg': png64(bg)}
 
 
 def depth_only(j):

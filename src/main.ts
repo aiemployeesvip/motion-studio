@@ -790,19 +790,40 @@ function showRoom() {
   room.chk.checked = on; room.box.hidden = !on
   const k = stage.backdrop.depthScale ?? 1; room.ds.value = String(k); room.dsv.textContent = `${k.toFixed(2)}×`
 }
+/** Rebuild the saved "3D from this view" room for a backdrop (if it has one). */
+async function loadViewRoom(name: string): Promise<boolean> {
+  const q = `name=${encodeURIComponent(name)}`
+  const meta = await fetch(`/api/depth/view?${q}`).then(r => r.json()).catch(() => null)
+  if (!meta || meta.none || meta.error) return false
+  const f = (k: string) => `/api/depth/view-file?${q}&f=${k}&t=${meta.made}`
+  const [dep, bgdep] = await Promise.all([fetch(f('depth')).then(r => r.arrayBuffer()), fetch(f('bgdepth')).then(r => r.arrayBuffer())])
+  await stage.buildViewRoom({ ...meta, crop: f('crop'), bg: f('bg'), depth: new Float32Array(dep), bgdepth: new Float32Array(bgdep) })
+  return true
+}
+/** Make the 3D room from exactly what the camera sees now. The camera doesn't move. */
+async function makeViewRoom(): Promise<boolean> {
+  const name = ui.bgImage.value
+  if (!name) { note('Pick a backdrop image first', 'err'); return false }
+  stage.backdrop.depth = false; await stage.setDepth(null) // show the flat picture you framed
+  const cap = stage.captureBackdropView()
+  if (!cap) { note('The backdrop has to be in view (and not in Ortho or Flat mode)', 'err'); return false }
+  note('🧊 Making 3D from this view (Depth Pro 2)…')
+  const t0 = performance.now()
+  const r = await fetch(`/api/depth/view?name=${encodeURIComponent(name)}`, { method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ image: cap.image.split(',')[1], focal: cap.focal, fov: cap.fov, cam: cap.cam, target: cap.target }) }).then(r => r.json()).catch(e => ({ error: String(e) }))
+  if (r.error) { note(`Couldn't make the 3D view: ${r.error}`, 'err'); return false }
+  if (!(await loadViewRoom(name))) return false
+  stage.backdrop.depth = true; stage.placeBackdrop({})
+  note(`🧊 3D from this view in ${((performance.now() - t0) / 1000).toFixed(1)}s — orbit a little to see the depth`, 'ok')
+  return true
+}
 room.chk.onchange = async () => {
-  if (room.chk.checked) {
-    room.chk.disabled = true
-    const ok = ui.bgImage.value ? await loadDepth(ui.bgImage.value) : false
-    room.chk.disabled = false
-    if (!ok) { room.chk.checked = false; return }
-    stage.backdrop.depth = true
-    stage.alignRoomToPanel() // the room lines up with the backdrop exactly as you placed and sized it
-    stage.lookThroughPhoto()
-    note('The picture is a 3D room now, lined up with your backdrop — orbit to see the depth', 'ok')
+  room.chk.disabled = true
+  try {
+    if (room.chk.checked) { if (!(await makeViewRoom())) room.chk.checked = false }
+    else { stage.backdrop.depth = false; stage.placeBackdrop({}) }
   }
-  else { stage.backdrop.depth = false; stage.placeBackdrop({}) }
-  showBackdropPlacement()
+  finally { room.chk.disabled = false; showBackdropPlacement() }
 }
 room.ds.oninput = () => { stage.backdrop.depthScale = Number(room.ds.value); stage.fitDepthRoom(feetOf()); showBackdropPlacement() }
 $('bdPut').onclick = () => { stage.fitDepthRoom(feetOf()); showBackdropPlacement() }
@@ -1038,7 +1059,7 @@ async function setBackdropImage(name: string) {
   ui.bgImage.value = name
   prefs.bgImage = name; savePrefs()
   stage.setDepth(null)
-  if (name && stage.backdrop.depth && !(await loadDepth(name))) stage.backdrop.depth = false
+  if (name && stage.backdrop.depth && !(await loadViewRoom(name))) stage.backdrop.depth = false
   showBackdropPlacement()
 }
 async function listBackdrops() {
