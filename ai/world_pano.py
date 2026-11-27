@@ -14,6 +14,7 @@ ap.add_argument('--seed', type=int, default=12345)
 ap.add_argument('--8k', dest='k8', action='store_true', help='also run his 8K tiled upscale (slow on 8 GB)')
 ap.add_argument('--krea', default='krea2_turbo-Q4_K_M.gguf')
 ap.add_argument('--url', default='http://127.0.0.1:8188')
+ap.add_argument('--from-2k', default='', help='upscale this existing 2K panorama to 8K (his 8K branch only)')
 a = ap.parse_args()
 t0 = time.time()
 SKW = os.path.expanduser('~/motion-ai/ComfyUI/custom_nodes/ComfyUI-SplatKit-World')
@@ -37,7 +38,7 @@ g['9']['inputs']['value'] = False                 # image mode
 for k in ('12',): g.pop(k, None)                 # _one_lora(): drop the text-mode LoRA branch
 g['19']['inputs']['input_2'] = ['11', 0]
 with open(a.image, 'rb') as f:
-    g['35']['inputs']['image'] = upload(f.read(), f'world_input_{uuid.uuid4().hex[:6]}{os.path.splitext(a.image)[1]}')
+    g['35']['inputs']['image'] = upload(f.read(), f'world_input_{uuid.uuid4().hex[:6]}{os.path.splitext(a.image)[1]}') if not a.from_2k else 'x.png'
 g['36']['inputs']['h_fov_deg'] = float(a.hfov)
 g['42']['inputs']['value'] = a.prompt.strip() or 'Professional photography.'
 for n in ('24', '51'): g[n]['inputs']['seed'] = a.seed
@@ -47,7 +48,20 @@ g['67']['inputs']['filename_prefix'] = 'world/pano_2k'
 g['78']['inputs']['filename_prefix'] = 'world/pano_8k'
 # --- low-VRAM: our Krea 2 Turbo Q4_K_M through the GGUF loader ---
 g['11'] = {'class_type': 'UnetLoaderGGUF', 'inputs': {'unet_name': a.krea}, '_meta': {'title': 'Krea 2 Turbo (GGUF Q4_K_M)'}}
-if not a.k8:  # first test: stop after the 2K panorama (drop the 8K upscale branch and its save)
+if a.from_2k:  # only his 8K branch, fed with an existing 2K panorama instead of node 66
+    g['60'] = {'class_type': 'LoadImage', 'inputs': {'image': upload(open(a.from_2k, 'rb').read(), f'world_pano2k_{uuid.uuid4().hex[:6]}.png')}}
+    for n in g.values():
+        for f, v in n['inputs'].items():
+            if v == ['66', 0]: n['inputs'][f] = ['60', 0]
+    keep, stack = set(), ['78']
+    while stack:
+        n = stack.pop()
+        if n in keep or n not in g: continue
+        keep.add(n)
+        for v in g[n]['inputs'].values():
+            if isinstance(v, list) and len(v) == 2 and isinstance(v[0], str): stack.append(v[0])
+    g = {k: v for k, v in g.items() if k in keep}
+elif not a.k8:  # first test: stop after the 2K panorama (drop the 8K upscale branch and its save)
     keep, stack = set(), ['67']
     while stack:
         n = stack.pop()
@@ -78,7 +92,7 @@ while True:
     if st.get('status_str') == 'error':
         msgs = [m for m in st.get('messages', []) if m[0] == 'execution_error']
         raise SystemExit(json.dumps({'ok': False, 'error': (msgs[0][1].get('node_type'), msgs[0][1].get('exception_message')) if msgs else 'ComfyUI error'}))
-    if st.get('completed') or h.get('outputs', {}).get('67'): break
+    if st.get('completed') or h.get('outputs', {}).get('67') or h.get('outputs', {}).get('78'): break
 os.makedirs(a.outdir, exist_ok=True)
 saved = []
 for node, key in (('67', 'pano_2k'), ('78', 'pano')):

@@ -470,6 +470,15 @@ function studioApi(): Plugin {
             return json(res, { ok: true, saved, seconds: Math.round((Date.now() - t0) / 1000) })
           }
 
+          // ---- 360° worlds: panorama + fused cube-face depth (ai/pano_depth.py), viewed in /world360.html ----
+          if (req.method === 'GET' && path === '/api/world360') {
+            const W = join(homedir(), 'motion-ai/worlds', (url.searchParams.get('w') || 'bedroom').replace(/[^a-z0-9_-]/gi, ''))
+            const f = ({ pano: 'pano.png', depth: 'pano_depth.f32', meta: 'pano_depth.json' } as Record<string, string>)[url.searchParams.get('f') || '']
+            if (!f || !existsSync(join(W, f))) return json(res, { error: 'missing' }, 404)
+            res.writeHead(200, { 'content-type': f.endsWith('.png') ? 'image/png' : f.endsWith('.json') ? 'application/json' : 'application/octet-stream' })
+            return createReadStream(join(W, f)).pipe(res)
+          }
+
           // ---- 3D from exactly what the camera sees (the backdrop as the user framed it) ----
           if (path.startsWith('/api/depth/view')) {
             const name = decodeURIComponent(url.searchParams.get('name') || '')

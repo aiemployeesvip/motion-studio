@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>360 World</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #111; overflow: hidden; font-family: system-ui, sans-serif; }
+    #hud { position: fixed; left: 12px; bottom: 12px; color: #fff; background: #000a; padding: 8px 12px; border-radius: 8px; font-size: 13px; line-height: 1.5; }
+    #load { position: fixed; inset: 0; display: grid; place-items: center; color: #fff; font-size: 16px; }
+  </style>
+</head>
+<body>
+  <div id="load">Loading the 8K panorama and its depth…</div>
+  <div id="hud">Drag = look around · W A S D / arrows = move · Q / E = down / up · Shift = faster · R = back to the centre · <b id="pos"></b></div>
+  <script type="module">
+    import * as THREE from 'three'
+    const world = new URLSearchParams(location.search).get('w') || 'bedroom'
+    const api = (f) => `/api/world360?w=${world}&f=${f}`
+    const meta = await (await fetch(api('meta'))).json()
+    const depth = new Float32Array(await (await fetch(api('depth'))).arrayBuffer())
+    const tex = await new THREE.TextureLoader().loadAsync(api('pano'))
+    tex.colorSpace = THREE.SRGBColorSpace
+    const renderer = new THREE.WebGLRenderer({ antialias: true })
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight)
+    renderer.outputColorSpace = THREE.SRGBColorSpace
+    tex.anisotropy = renderer.capabilities.getMaxAnisotropy()
+    document.body.appendChild(renderer.domElement)
+    const scene = new THREE.Scene(); scene.background = new THREE.Color(0x111111)
+    const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.01, 200)
+
+    // sphere grid: every vertex goes out along its own ray to the fused distance; floor at y = 0
+    const DW = meta.w, DH = meta.h, GW = 1024, GH = 512, camH = meta.camHeight
+    const pos = new Float32Array((GW + 1) * (GH + 1) * 3), uv = new Float32Array((GW + 1) * (GH + 1) * 2), dv = new Float32Array((GW + 1) * (GH + 1))
+    for (let y = 0; y <= GH; y++) for (let x = 0; x <= GW; x++) {
+      const u = x / GW, v = y / GH, i = y * (GW + 1) + x
+      const lon = (u - 0.5) * Math.PI * 2, lat = (0.5 - v) * Math.PI
+      const sx = Math.min(DW - 1, Math.floor(u * DW)), sy = Math.min(DH - 1, Math.floor(v * DH))
+      const d = depth[sy * DW + (sx % DW)]
+      pos[i * 3] = Math.cos(lat) * Math.sin(lon) * d
+      pos[i * 3 + 1] = Math.sin(lat) * d + camH
+      pos[i * 3 + 2] = -Math.cos(lat) * Math.cos(lon) * d
+      uv[i * 2] = u; uv[i * 2 + 1] = 1 - v; dv[i] = d
+    }
+    const idx = []
+    for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+      const a = y * (GW + 1) + x, b = a + 1, c = a + GW + 1, e = c + 1
+      const lo = Math.min(dv[a], dv[b], dv[c], dv[e]), hi = Math.max(dv[a], dv[b], dv[c], dv[e])
+      if (hi / lo > 1.35) continue // don't stretch across object edges
+      idx.push(a, c, b, b, c, e)
+    }
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx)
+    scene.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })))
+    document.getElementById('load').remove()
+
+    // first-person controls
+    const home = new THREE.Vector3(0, camH, 0)
+    camera.position.copy(home)
+    let yaw = 0, pitch = 0, drag = null
+    addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY } })
+    addEventListener('pointerup', () => { drag = null })
+    addEventListener('pointermove', e => {
+      if (!drag) return
+      yaw -= (e.clientX - drag.x) * 0.0035; pitch = Math.max(-1.5, Math.min(1.5, pitch - (e.clientY - drag.y) * 0.0035)); drag = { x: e.clientX, y: e.clientY }
+    })
+    const keys = new Set()
+    addEventListener('keydown', e => { keys.add(e.code); if (e.code === 'KeyR') camera.position.copy(home) })
+    addEventListener('keyup', e => keys.delete(e.code))
+    addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight) })
+    const clock = new THREE.Clock(), posEl = document.getElementById('pos')
+    renderer.setAnimationLoop(() => {
+      const dt = Math.min(clock.getDelta(), 0.05), sp = (keys.has('ShiftLeft') ? 1.6 : 0.6) * dt
+      const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw))
+      if (keys.has('KeyW') || keys.has('ArrowUp')) camera.position.addScaledVector(fwd, sp)
+      if (keys.has('KeyS') || keys.has('ArrowDown')) camera.position.addScaledVector(fwd, -sp)
+      if (keys.has('KeyD') || keys.has('ArrowRight')) camera.position.addScaledVector(right, sp)
+      if (keys.has('KeyA') || keys.has('ArrowLeft')) camera.position.addScaledVector(right, -sp)
+      if (keys.has('KeyE')) camera.position.y += sp
+      if (keys.has('KeyQ')) camera.position.y -= sp
+      camera.rotation.set(pitch, yaw, 0, 'YXZ')
+      posEl.textContent = `${camera.position.distanceTo(home).toFixed(2)} m from where the panorama was taken`
+      renderer.render(scene, camera)
+    })
+  </script>
+</body>
+</html>
