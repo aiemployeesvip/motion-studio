@@ -151,7 +151,8 @@ stage.onPick = (root) => {
   }
   stage.selectBackdrop(false)
   const c = cast.find(x => x.vrm.scene === root)
-  if (c) { select(c); stage.frame('full', true); openChat(c) } // click a character: their studio + chat, camera glides to her front
+  // click a character: their studio + chat; the camera glides to her front, except in 360°/3D-room views (it would leave the spot they look right from)
+  if (c) { select(c); if (!stage.backdrop.pano && !stage.backdrop.depth) stage.frame('full', true); openChat(c) }
 }
 // Shift + two-finger swipe: up/down lifts the character, left/right slides her across the screen
 // Alt + two-finger left/right turns her, up/down tilts her
@@ -724,6 +725,7 @@ function showBackdropPlacement() {
   panoChk.checked = Boolean(p.pano)
   panoH.value = String(p.panoHeight ?? 1.2); panoHv.textContent = `${(p.panoHeight ?? 1.2).toFixed(2)} m`
   panoR.value = String(p.panoRadius ?? 8); panoRv.textContent = `${p.panoRadius ?? 8} m`
+  panoT.value = String(p.panoTurn ?? 0); panoTv.textContent = `${p.panoTurn ?? 0}°`
   showFloorMatch(); showRoom()
   prefs.backdrop = { ...p }; savePrefs()
 }
@@ -741,6 +743,8 @@ const panoChk = $<HTMLInputElement>('bdPano')
 const panoH = $<HTMLInputElement>('bdPanoH'), panoHv = $('bdPanoHv'), panoR = $<HTMLInputElement>('bdPanoR'), panoRv = $('bdPanoRv')
 panoH.oninput = () => { stage.backdrop.panoHeight = Number(panoH.value); stage.placeBackdrop({}); showBackdropPlacement() }
 panoR.oninput = () => { stage.backdrop.panoRadius = Number(panoR.value); stage.placeBackdrop({}); showBackdropPlacement() }
+const panoT = $<HTMLInputElement>('bdPanoT'), panoTv = $('bdPanoTv')
+panoT.oninput = () => { stage.backdrop.panoTurn = Number(panoT.value); stage.placeBackdrop({}); showBackdropPlacement() }
 panoChk.onchange = () => { stage.backdrop.pano = panoChk.checked; if (panoChk.checked) stage.backdrop.depth = false; stage.placeBackdrop({}); showBackdropPlacement(); if (panoChk.checked) stage.lookFromPanoCentre() }
 $('bdShape').onclick = () => { stage.resetBackdropShape(); note('Backdrop back to the picture\'s own shape', 'ok') }
 // move cursor over the selected backdrop, like grabbing a window

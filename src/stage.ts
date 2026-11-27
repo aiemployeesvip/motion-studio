@@ -31,6 +31,8 @@ export interface BackdropPlacement {
   panoHeight?: number
   /** how far the panorama's walls are (m) */
   panoRadius?: number
+  /** spin the panorama around the scene (degrees) */
+  panoTurn?: number
   /** where the 3D room's picture camera stands (its own spot, so the flat backdrop's placement is never overwritten) */
   room?: { x: number, z: number, turn: number }
 }
@@ -1231,6 +1233,7 @@ export class Stage {
         this.scene.add(this.panoSky)
       }
       this.panoSky.visible = true
+      this.panoSky.rotation.y = (this.backdrop.panoTurn ?? 0) * Math.PI / 180
       this.helpers.visible = false // the grid would draw over the panorama's floor
       this.scene.background = this.bgColor
       return
