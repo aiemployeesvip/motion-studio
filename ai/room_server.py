@@ -309,11 +309,30 @@ def view_depth(j):
             'image': png64(crop)}
 
 
+FIX_PROMPT_ORIG = ('Image 1 is a slightly moved camera view of the room in image 2, with smears, stretched streaks and glitches. '
+                   'Fix image 1 so it looks as much like the original image 2 as possible: the same objects with exactly the same '
+                   'shapes, faces, ears, patterns and details as in image 2, restored and sharp. Keep the camera angle, framing and '
+                   "layout of image 1. Do not add, remove or redesign anything.")
+_orig_cache = {}
+def original_ref(path: str):
+    """The original framed picture, uploaded once at good resolution, as FLUX's second reference (image 2)."""
+    if not path or not os.path.exists(path): return None
+    key = (path, os.path.getmtime(path))
+    if key not in _orig_cache:
+        im = Image.open(path).convert('RGB')
+        k = min(1.0, (0.6e6 / (im.width * im.height)) ** 0.5)
+        im = im.resize((max(16, round(im.width * k / 16) * 16), max(16, round(im.height * k / 16) * 16)), Image.LANCZOS)
+        name = f'orig-{abs(hash(key)) % 10**8}.png'
+        upload(im, name)
+        _orig_cache[key] = name
+    return _orig_cache[key]
+
+
 FIX_PROMPT = ('Fix and sharpen this image. Remove smears, stretched streaks, warped or bent edges, blur, black gaps and '
               'any glitches. Keep the same room, objects, layout, perspective, colours, lighting and art style exactly as they are.')
 
 
-def flux_img2img(img: Image.Image, prompt: str, denoise: float, seed: int, steps: int = 8) -> Image.Image:
+def flux_img2img(img: Image.Image, prompt: str, denoise: float, seed: int, steps: int = 8, original: str | None = None) -> Image.Image:
     """Image-to-image: start from THIS image's own latent and only re-noise it part of the way (denoise),
     so layout, objects and colours stay; FLUX only redraws the damaged detail. The image is also the reference."""
     W, H = img.size
@@ -339,6 +358,12 @@ def flux_img2img(img: Image.Image, prompt: str, denoise: float, seed: int, steps
         '12': {'class_type': 'VAEDecode', 'inputs': {'samples': ['11', 0], 'vae': ['7', 0]}},
         '13': {'class_type': 'SaveImage', 'inputs': {'images': ['12', 0], 'filename_prefix': 'motion-studio/fix'}},
     }
+    oname = original_ref(original) if original else None
+    if oname:  # image 2: the original framed picture — copy real details (ears, faces) from it instead of guessing
+        wf['20'] = {'class_type': 'LoadImage', 'inputs': {'image': oname}}
+        wf['21'] = {'class_type': 'VAEEncode', 'inputs': {'pixels': ['20', 0], 'vae': ['7', 0]}}
+        wf['22'] = {'class_type': 'ReferenceLatent', 'inputs': {'conditioning': ['9', 0], 'latent': ['21', 0]}}
+        wf['14'] = {'class_type': 'BasicGuider', 'inputs': {'model': ['3', 0], 'conditioning': ['22', 0]}}
     pid = json.loads(comfy('/prompt', json.dumps({'prompt': wf, 'client_id': 'motion-studio-fix'}).encode(), {'Content-Type': 'application/json'}))['prompt_id']
     t0 = time.time()
     while time.time() - t0 < 240:
@@ -361,7 +386,9 @@ def fix_frame(j):
     """Image-to-image "fix and sharpen" of exactly the frame in the viewport."""
     t = time.time()
     img = b64png(j['image']).convert('RGB')
-    out = flux_img2img(img, j.get('prompt') or FIX_PROMPT, float(j.get('denoise', 0.4)), int(j.get('seed', 7)))
+    orig = j.get('original')
+    prompt = j.get('prompt') or (FIX_PROMPT_ORIG if orig and os.path.exists(orig) else FIX_PROMPT)
+    out = flux_img2img(img, prompt, float(j.get('denoise', 0.4)), int(j.get('seed', 7)), original=orig)
     return {'image': png64(out), 'seconds': round(time.time() - t, 2)}
 
 

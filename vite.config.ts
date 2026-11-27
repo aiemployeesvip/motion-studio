@@ -529,7 +529,10 @@ function studioApi(): Plugin {
               return json(res, { ok: true })
             }
             if (req.method === 'POST' && path === '/api/room/fixframe') { // "fix and sharpen" the frame the camera sees
-              const body = (await readBody(req, 60 * 1024 * 1024)).toString()
+              const j = JSON.parse((await readBody(req, 60 * 1024 * 1024)).toString())
+              // the original framed picture (what "3D from this view" was made from), else the backdrop image itself
+              const viewCrop = join(BACKDROPS, '.depth', name.replace(/[\\/]/g, '__') + '.view', 'crop.png')
+              const body = JSON.stringify({ ...j, original: existsSync(viewCrop) ? viewCrop : img })
               clearTimeout(G.__roomIdleTimer)
               await freeAllVramForRoom()
               if (!(await ensureRoomBuilder())) { restoreAfterRoom(); return json(res, { error: 'The image model did not start (see logs/comfyui.log)' }, 503) }
