@@ -1,0 +1,16 @@
+/* Read-along captions (shared by the stage overlay and the pop-out window) */
+.ra { --ra-size: 30px; display: flex; flex-direction: column; gap: 10px; align-items: center; pointer-events: none; }
+.ra-line { pointer-events: auto; max-width: 100%; padding: 10px 18px 12px; border-radius: 14px; background: #0d0e13d9;
+  border: 2px solid color-mix(in srgb, var(--c) 70%, transparent); box-shadow: 0 6px 24px #0007; text-align: center;
+  transition: opacity .45s ease, transform .45s ease; animation: ra-in .25s ease-out; }
+.ra-line.gone { opacity: 0; transform: translateY(6px); }
+@keyframes ra-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.ra-name { font-size: calc(var(--ra-size) * .5); font-weight: 800; color: var(--c); letter-spacing: .4px; text-transform: uppercase; margin-bottom: 2px; }
+.no-names .ra-name { display: none; }
+.ra-text { font-size: var(--ra-size); font-weight: 800; line-height: 1.25; color: #ffffff8c;
+  text-shadow: 0 2px 3px #000a; overflow-wrap: anywhere; }
+.ra-w { transition: color .12s ease; display: inline-block; }
+.ra-w.ra-said { color: #fff; }
+.ra-w.ra-now { color: var(--c); }
+.ra-w { border-bottom: .09em solid transparent; }
+.ra-w.ra-now { border-bottom-color: var(--c); }

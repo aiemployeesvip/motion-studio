@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Motion Studio</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2714%27 fill=%27%23ff7ac0%27/%3E%3Cpath d=%27M12 9l11 7-11 7z%27 fill=%27%232a0f1f%27/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/src/style.css" />
+  <link rel="stylesheet" href="/src/readalong.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">Motion Studio</div>
+    <div id="castBar" class="castbar"></div>
+    <button id="addChar" title="Create a new character: model, cloned voice, personality">+ Character</button>
+ <button id="topCues" title="Design your own [codes]: sound + animation + face">🎭 Cues</button>
+    <button id="topReadAlong" class="toggle" title="Show / hide the read-along captions">📖 Read-along</button>
+    <button id="topBackdrop" title="Upload a backdrop image (or drag an image onto the stage)">🖼 Backdrop</button>
+    <button id="topAnimStudio" title="Make animations: webcam & video motion capture, AI motion (Kimodo, ARDY, MotionBricks)">🕺 Animation Studio</button>
+    <button id="topSettings" title="Brain · Voice · Hearing · Eyes · Motion capture">⚙ Settings</button>
+    <span id="note" class="note"></span>
+  </header>
+
+  <main class="layout">
+ <aside class="library">
+      <div class="seg libtabs" id="libTabs"><button data-tab="anims" class="on">🕺 Animations</button><button data-tab="cues">🎭 Cue Bank</button></div>
+      <div id="cueBank" class="cuebank" hidden>
+        <input id="cbSearch" type="search" placeholder="Search saved codes…" autocomplete="off" />
+        <div class="listhead"><span id="cbCount">0</span><button id="cbNew" class="link" title="Make a new code in the Cue Designer">+ New code</button></div>
+        <ul id="cbList"></ul>
+        <p class="hint">Click a code to put it in the selected character's chat. ▶ tests it · ✎ edits it.</p>
+      </div>
+      <div id="animPane" class="animpane">
+      <input id="search" type="search" placeholder="Search animations…  ( / )" autocomplete="off" />
+      <div class="filters">
+        <select id="category"><option value="">All categories</option></select>
+        <select id="type">
+          <option value="">All types</option>
+          <option value="vrma">VRMA</option>
+          <option value="fbx">FBX (Mixamo)</option>
+          <option value="motion">Recorded / AI takes</option>
+        </select>
+      </div>
+      <div class="listhead"><span id="count">0</span><button id="refresh" class="link" title="Rescan the library folders">⟳ Refresh</button></div>
+      <ul id="list" tabindex="0"></ul>
+      <button id="importAnim" class="ghost">+ Import .vrma / .fbx / .bvh…</button>
+      <input id="animFile" type="file" accept=".vrma,.fbx,.bvh" multiple hidden />
+      </div>
+    </aside>
+
+    <section class="center">
+      <div id="viewport" class="viewport">
+        <div id="guide" class="guide" hidden></div>
+        <div id="viewLabel" class="viewlabel">Front Perspective</div>
+        <div class="navtools" id="navtools">
+          <button data-nav="orbit" title="Drag to orbit">⟳</button>
+          <button data-nav="pan" title="Drag to pan">✋</button>
+          <button data-nav="zoom" title="Drag up/down to zoom">🔍</button>
+          <button id="navFocus" title="Center on the selected character (.)">⌖</button>
+        </div>
+
+        <div id="ra" class="ra stage-ra" title="Drag to move the read-along"></div>
+        <div id="overlay" class="overlay">Loading…</div>
+        <div id="drop" class="drop" hidden>Drop a .vrm character, .vrma / .fbx animations, or a backdrop image</div>
+      </div>
+      <div class="transport">
+        <button id="playBtn" class="primary" title="Play / pause (Space)">▶</button>
+        <button id="stopBtn" title="Back to base pose (Esc)">■</button>
+        <button id="loopBtn" class="toggle" title="Loop (L)">⟲ Loop</button>
+        <button id="backBtn" title="Step back 0.05s (←, Shift = 0.5s)">◀︎</button>
+        <input id="time" type="range" min="0" max="1" step="0.001" value="0" />
+        <button id="fwdBtn" title="Step forward 0.05s (→, Shift = 0.5s)">▶︎</button>
+        <span id="clock" class="clock">0.00 / 0.00s</span>
+        <label class="speed">Speed <input id="speed" type="range" min="0.1" max="2" step="0.05" value="1" /><span id="speedVal">1.00×</span></label>
+        <button id="copyBtn" title="Copy “name @ time” for script cues (C)">Copy time</button>
+      </div>
+      <div id="nowPlaying" class="now">Pick an animation from the list.</div>
+      <div id="sequencer" class="sequencer"></div>
+    </section>
+
+    <aside class="inspector">
+      <h3>Character</h3>
+      <div class="charhead">
+        <input id="charColor" type="color" title="Chat colour" />
+        <input id="charName" type="text" placeholder="Name" />
+      </div>
+      <button id="chatBtn" class="primary wide">💬 Open chat</button>
+      <label class="field col">Model <span class="row"><select id="charModel"></select><button id="openModel" title="Load a .vrm file from disk">…</button></span></label>
+      <input id="modelFile" type="file" accept=".vrm" hidden />
+      <label class="slider">Left / right <input id="posX" type="range" min="-4" max="4" step="0.05" /><output id="posXv"></output></label>
+      <label class="slider">Back / front <input id="posZ" type="range" min="-4" max="4" step="0.05" /><output id="posZv"></output></label>
+      <label class="slider">Turn <input id="rotY" type="range" min="-180" max="180" step="5" /><output id="rotYv"></output></label>
+      <label class="slider" title="Make her bigger or smaller (double-click to reset)">Size <input id="charScale" type="range" min="0.3" max="3" step="0.01" value="1" /><output id="charScalev"></output></label>
+      <button id="resetTilt" class="ghost" title="Put her back on the floor, standing straight">⬇ Back on the floor</button>
+      <button id="hideChar" class="ghost" title="Take this character off the stage for now (nothing is deleted)">🙈 Hide from stage</button>
+      <button id="removeChar" class="ghost danger">Remove from stage</button>
+
+      <h3>Cues</h3>
+      <button id="openDesigner" class="wide">🎭 Open Cue Designer</button>
+      <p class="hint">Codes like [laugh] are made in the Cue Designer and work for everyone. Below: animations only <i>this</i> character uses instead.</p>
+      <ul id="cueList" class="cues"></ul>
+      <div class="row gap"><input id="cueWord" type="text" placeholder="cue word, e.g. dance" /><button id="cueAssign" title="Map this word to the animation that is playing now">Use playing clip</button></div>
+
+      <h3>Base pose</h3>
+      <select id="base">
+        <option value="idle">Idle (breathing loop)</option>
+        <option value="hip">Hand on hip (held)</option>
+        <option value="none">None (rest pose)</option>
+      </select>
+      <button id="baseFromFrame" class="ghost" title="Freeze the current frame of the playing clip as the pose she returns to">Use current frame as base</button>
+      <p id="baseNote" class="hint"></p>
+
+      <h3>Playback</h3>
+      <label class="check"><input id="lockChk" type="checkbox" checked /> Lock in place</label>
+      <label class="check"><input id="upperChk" type="checkbox" /> Upper body only</label>
+      <label class="check"><input id="holdChk" type="checkbox" /> Hold last frame</label>
+      <label class="check"><input id="blinkChk" type="checkbox" checked /> Blink</label>
+
+      <h3>View</h3>
+      <button id="arrangeBtn" class="primary wide" title="Everyone front and centre, camera framed, backdrop filling the shot (Shift+Space)">✨ Set up for recording</button>
+      <div class="seg" id="views">
+        <button data-view="front" title="Numpad 1">Front</button><button data-view="right" title="Numpad 3">Right</button><button data-view="top" title="Numpad 7">Top</button><button id="orthoBtn" class="toggle" title="Numpad 5">Ortho</button>
+      </div>
+      <div class="seg" id="shots">
+        <button data-shot="full">Full body</button><button data-shot="upper">Upper</button><button data-shot="face">Face</button>
+      </div>
+      <label class="check"><input id="gridChk" type="checkbox" checked /> Floor grid</label>
+      <label class="check"><input id="guideChk" type="checkbox" /> Show 9:16 frame</label>
+      <p class="hint">Drag = orbit · two-finger swipe = move view (left/right, up/down) · pinch = zoom · Shift+drag also moves · or drag the ⟳ ✋ 🔍 buttons on the view · click a character = select + face her · Shift+drag a character = move her · Shift+two-finger up/down = lift her, left/right = slide her · Alt+two-finger left/right = turn her, up/down = tilt her · double-click the floor = put her there</p>
+
+      <h3 id="camHead">Cameras</h3>
+      <div class="row gap"><button id="camDrop" class="ghost" title="Then click a spot on the floor: a camera is put there at eye height, aimed at the selected character">📍 Drop a camera</button><button id="camAdd" class="ghost" title="Save the view you're looking through now as a camera">📷 Add this view</button></div>
+      <ul id="camList" class="camlist"></ul>
+      <label class="check"><input id="camShow" type="checkbox" checked /> Show cameras on stage</label>
+      <p class="hint">Click a camera on the stage or in the list to look through it. Number keys Shift+1…9 jump to camera 1…9.</p>
+
+      <h3 id="raHead">Read-along</h3>
+      <label class="check"><input id="raShow" type="checkbox" checked /> Show on stage</label>
+      <label class="check"><input id="raNames" type="checkbox" checked /> Show speaker names</label>
+      <label class="slider">Text size <input id="raSize" type="range" min="14" max="72" step="1" /><output id="raSizev"></output></label>
+      <div class="seg" id="raPos"><button data-pos="top">Top</button><button data-pos="bottom">Bottom</button></div>
+      <button id="raPop" class="ghost" title="Open the read-along in its own window (for a second screen or OBS)">⧉ Pop-out window</button>
+      <p class="hint">Drag the captions on the stage to place them. Pop-out options for OBS: green or transparent background.</p>
+
+      <h3 id="backdropHead">Backdrop</h3>
+      <div class="row gap"><select id="bgImage"><option value="">— no image —</option></select><button id="bgUpload" title="Upload a backdrop image">Upload…</button></div>
+      <input id="bgFile" type="file" hidden />
+<button id="bdComfy" class="ghost" title="Make a backdrop image from a description with your ComfyUI">✨ Generate with ComfyUI…</button>
+      <div id="bdGen" class="bdgen" hidden>
+        <textarea id="bdPrompt" rows="3" placeholder="e.g. a cozy pastel bedroom with fairy lights, anime style, wide shot, no people"></textarea>
+        <div class="row gap"><select id="bdWorkflow"></select><button id="bdGo" class="primary">Generate</button></div>
+        <p id="bdGenNote" class="hint"></p>
+      </div>
+      <div id="bdControls">
+        <p class="hint">Works like a window: click it, then drag it to move · drag an edge to stretch it · drag a corner to resize (hold Shift to stretch freely) · the bottom stays on the floor.</p>
+        <button id="bdShape" class="ghost" title="Undo any stretching — back to the picture's own shape">↺ Original shape</button>
+        <label class="slider">Left / right <input id="bdX" type="range" min="-8" max="8" step="0.05" /><output id="bdXv"></output></label>
+        <label class="slider">Distance <input id="bdZ" type="range" min="-15" max="3" step="0.05" /><output id="bdZv"></output></label>
+        <label class="slider">Size <input id="bdH" type="range" min="0.5" max="15" step="0.05" /><output id="bdHv"></output></label>
+        <label class="slider">Turn <input id="bdT" type="range" min="-180" max="180" step="5" /><output id="bdTv"></output></label>
+        <label class="check" title="Fold the floor in the picture down flat so it becomes the real 3D floor — characters stand on it"><input id="bdMatch" type="checkbox" /> Image floor = 3D floor</label>
+        <div id="bdMatchBox" class="bdmatch" hidden>
+          <label class="slider" title="Where the floor meets the wall in the picture">Floor line <input id="bdFL" type="range" min="0.02" max="0.8" step="0.005" /><output id="bdFLv"></output></label>
+          <div class="row gap"><button id="bdGuess" class="ghost" title="Look at the picture and guess where its floor starts">🔍 Find the floor</button><button id="bdSync" class="ghost" title="Line the picture's floor up with the camera you're looking through now">📐 Match to this view</button></div>
+          <p class="hint">Slide the floor line until her feet stand on the floor in the picture. Look through the camera you'll record with and press “Match to this view” (Shift+Space does it for you).</p>
+        </div>
+        <label class="check" title="Rebuild the picture as a 3D room from its depth (Depth Pro 2) — she can stand in it and walk behind things"><input id="bdDepth" type="checkbox" /> 3D room from the picture</label>
+        <div id="bdDepthBox" class="bdmatch" hidden>
+          <label class="slider" title="Make the whole room bigger or smaller around her">Room size <input id="bdDS" type="range" min="0.4" max="2.5" step="0.01" /><output id="bdDSv"></output></label>
+          <div class="row gap"><button id="bdPut" class="ghost" title="Move the room so she stands on its floor, in front of the camera">🧍 Put her in the room</button><button id="bdLook" class="ghost" title="Jump to where the picture was taken from — the room looks perfect from there">📷 Look through the picture</button></div>
+          <button id="bdSway" class="ghost" title="Sway the camera around her for 10 seconds and show how smooth it runs">🎥 Sway camera</button>
+          <div class="row gap"><button id="bdFill" class="ghost" title="Paint in everything this view can't see yet (LaMa first, then FLUX), and add it to the room">🧩 Fill this view</button><button id="bdReset" class="ghost" title="Remove the pieces that were added by filling">↺ Reset added</button></div>
+          <div class="row gap"><button id="bdOrbit" class="ghost" title="Walk the camera around her along a third of a circle (±60°), fixing the gaps a few degrees at a time">🌀 Build orbit (±60°)</button><button id="bdOrbitStop" class="ghost" title="Stop building">■ Stop</button></div>
+          <label class="check" title="When you stop moving the camera and there are gaps, fill them automatically"><input id="bdAuto" type="checkbox" /> Auto-fill gaps when I stop moving</label>
+          <p id="bdFillNote" class="hint"></p>
+          <p class="hint">The picture becomes real 3D. It looks perfect from where it was taken; small camera moves give real depth. Bigger moves show gaps behind objects.</p>
+        </div>
+        <label class="check" title="A floor coloured to match the bottom of the image, so the shot has no empty edges"><input id="bdFloor" type="checkbox" checked /> Matching floor</label>
+        <label class="check" title="Paint the image behind everything, filling the screen (it no longer stands on the floor)"><input id="bdFlat" type="checkbox" /> Flat (fill the screen instead)</label>
+      </div>
+      <p class="hint" style="margin-top:6px">Behind the image:</p>
+      <div class="seg" id="bgs">
+        <button data-bg="transparent">None</button><button data-bg="#00b140">Green</button><button data-bg="#1d1f27">Dark</button><button data-bg="#f3f0f7">Light</button>
+      </div>
+      <label class="field row">Custom colour <input id="bgColor" type="color" value="#2b2140" /></label>
+
+      <h3>Keys</h3>
+      <p class="hint">Shift+Space set up for recording · ↑↓ pick · Enter play · Space pause · L loop · ←→ step · Esc base · C copy · / search</p>
+      <p class="hint">Numpad (or 1–9 row): 1 front · 3 right · 7 top · Ctrl = opposite · 9 flip · 2 4 6 8 orbit · Ctrl+2 4 6 8 pan · 5 ortho · . focus · + − zoom · Home frame all</p>
+    </aside>
+  </main>
+  <div id="chats" class="chats"></div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
