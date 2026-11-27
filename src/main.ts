@@ -723,6 +723,7 @@ function showBackdropPlacement() {
   bd.xv.textContent = p.x.toFixed(2); bd.zv.textContent = p.z.toFixed(2); bd.hv.textContent = `${p.height.toFixed(1)}m`; bd.tv.textContent = `${p.turn}°`
   bd.box.hidden = !stage.hasBackdrop
   panoChk.checked = Boolean(p.pano)
+  panoBox.checked = p.panoProjection !== 'dome'; panoBox.disabled = !stage.hasPanoRoom
   panoH.value = String(p.panoHeight ?? 1.2); panoHv.textContent = `${(p.panoHeight ?? 1.2).toFixed(2)} m`
   panoR.value = String(p.panoRadius ?? 8); panoRv.textContent = `${p.panoRadius ?? 8} m`
   panoT.value = String(p.panoTurn ?? 0); panoTv.textContent = `${p.panoTurn ?? 0}°`
@@ -740,6 +741,8 @@ floorChk.checked = prefs.floor ?? true; stage.setFloor(floorChk.checked)
 floorChk.onchange = () => { stage.setFloor(floorChk.checked); prefs.floor = floorChk.checked; savePrefs() }
 stage.onBackdropMoved = showBackdropPlacement
 const panoChk = $<HTMLInputElement>('bdPano')
+const panoBox = $<HTMLInputElement>('bdPanoBox')
+panoBox.onchange = () => { stage.backdrop.panoProjection = panoBox.checked ? 'room' : 'dome'; stage.placeBackdrop({}); showBackdropPlacement() }
 const panoH = $<HTMLInputElement>('bdPanoH'), panoHv = $('bdPanoHv'), panoR = $<HTMLInputElement>('bdPanoR'), panoRv = $('bdPanoRv')
 panoH.oninput = () => { stage.backdrop.panoHeight = Number(panoH.value); stage.placeBackdrop({}); showBackdropPlacement() }
 panoR.oninput = () => { stage.backdrop.panoRadius = Number(panoR.value); stage.placeBackdrop({}); showBackdropPlacement() }
@@ -1119,6 +1122,8 @@ async function setBackdropImage(name: string) {
   catch { note('Couldn’t load that backdrop image', 'err'); return }
   ui.bgImage.value = name
   prefs.bgImage = name; savePrefs()
+  const room = name ? await fetch(`/api/panoroom?name=${encodeURIComponent(name)}`).then(r => r.json()).catch(() => null) : null
+  stage.setPanoRoom(room && !room.none ? room : null)
   const im = (stage.backdropObject?.material as any)?.map?.image as { width: number, height: number } | undefined
   if (im?.width && Math.abs(im.width / im.height - 2) < 0.02 && stage.backdrop.pano === undefined) { stage.backdrop.pano = true; stage.placeBackdrop({}) }
   stage.setDepth(null)
@@ -1215,7 +1220,9 @@ function arrangeForRecording() {
     c.place()
   })
   stage.selectBackdrop(false)
-  if (stage.backdrop.pano && stage.hasBackdrop) { // 360° panorama: look from where it was taken
+  if (stage.backdrop.pano && stage.hasBackdrop) { // 360° panorama: look from where it was taken, the cast 1.6 m in front facing you
+    cast.forEach((c, i) => { c.cfg.x = +((i - (n - 1) / 2) * gap).toFixed(2); c.cfg.z = -1.6; c.cfg.rotY = 0; c.cfg.rotX = 0; c.cfg.y = 0; c.place() })
+    saveCast(); fillInspector()
     stage.lookFromPanoCentre()
     return note('360° view from where the panorama was taken — drag to look around', 'ok')
   }

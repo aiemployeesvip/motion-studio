@@ -2,7 +2,7 @@
 // and everything placed in it (characters now; environments / generated meshes later go in `world`).
 import {
   Clock, Color, DirectionalLight, Group, GridHelper, HemisphereLight, LineBasicMaterial, BufferGeometry, Line,
-  MOUSE, Object3D, Float32BufferAttribute, UVMapping, AlwaysStencilFunc, EqualStencilFunc, ReplaceStencilOp, KeepStencilOp, BoxGeometry, CylinderGeometry, Quaternion, WebGLRenderTarget, FloatType, UnsignedByteType, ShaderMaterial, Matrix4, Raycaster, Vector2, Texture, TextureLoader, Mesh, MeshBasicMaterial, PlaneGeometry, DoubleSide, EdgesGeometry, LineSegments, OrthographicCamera, PerspectiveCamera, Scene, SRGBColorSpace, Spherical, Vector3, WebGLRenderer, Box3,
+  MOUSE, Object3D, Float32BufferAttribute, UVMapping, BackSide, AlwaysStencilFunc, EqualStencilFunc, ReplaceStencilOp, KeepStencilOp, BoxGeometry, CylinderGeometry, Quaternion, WebGLRenderTarget, FloatType, UnsignedByteType, ShaderMaterial, Matrix4, Raycaster, Vector2, Texture, TextureLoader, Mesh, MeshBasicMaterial, PlaneGeometry, DoubleSide, EdgesGeometry, LineSegments, OrthographicCamera, PerspectiveCamera, Scene, SRGBColorSpace, Spherical, Vector3, WebGLRenderer, Box3,
 } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GroundedSkybox } from 'three/examples/jsm/objects/GroundedSkybox.js'
@@ -33,6 +33,8 @@ export interface BackdropPlacement {
   panoRadius?: number
   /** spin the panorama around the scene (degrees) */
   panoTurn?: number
+  /** 'room': projected onto a box sized from its depth (walls stay flat) · 'dome': ground-projected sphere */
+  panoProjection?: 'room' | 'dome'
   /** where the 3D room's picture camera stands (its own spot, so the flat backdrop's placement is never overwritten) */
   room?: { x: number, z: number, turn: number }
 }
@@ -134,6 +136,16 @@ export class Stage {
   private floorCardKey = ''
   /** 360° panorama projected onto a dome with a flat floor (GroundedSkybox) */
   private panoSky?: Mesh
+  /** 360° panorama projected onto a room-shaped box (sizes measured from its depth) */
+  private panoBox?: Mesh
+  private panoRoom?: { front: number, back: number, left: number, right: number, floor: number, ceiling: number }
+  /** Room sizes for the current panorama (from ai/pano_room.py); null = none known. */
+  setPanoRoom(r: { front: number, back: number, left: number, right: number, floor: number, ceiling: number } | null) {
+    this.panoRoom = r ?? undefined
+    if (this.panoBox) { this.scene.remove(this.panoBox); this.panoBox.geometry.dispose(); this.panoBox = undefined }
+    this.applyBackdrop()
+  }
+  get hasPanoRoom() { return Boolean(this.panoRoom) }
   /** the picture rebuilt in 3D from its depth map */
   private depthRoom?: Group
   private depthInfo?: { camHeight: number, anchor: Vector3, vfov: number, level: Quaternion }
@@ -889,7 +901,7 @@ export class Stage {
   }
   /** 360° panorama: stand where it was taken (its centre, at its camera height) and look around with a wide lens. */
   lookFromPanoCentre() {
-    const h = this.backdrop.panoHeight ?? 1.2
+    const h = this.panoRoom && this.backdrop.panoProjection !== 'dome' ? this.panoRoom.floor : (this.backdrop.panoHeight ?? 1.2)
     if (this.isOrtho) this.toggleOrtho(false)
     this.killInertia(); this.setLens(70)
     this.tween = { t: 0, dur: 0.6, fromPos: this.camera.position.clone(), toPos: new Vector3(0, h, 0.05), fromTarget: this.controls.target.clone(), toTarget: new Vector3(0, h, -1) }
@@ -1217,6 +1229,44 @@ export class Stage {
       if (t.mapping !== want) { t.mapping = want; t.needsUpdate = true }
     }
     if (this.panoSky) this.panoSky.visible = pano
+    if (this.panoBox) this.panoBox.visible = false
+    if (pano && this.panoRoom && this.backdrop.panoProjection !== 'dome') { // room box: every point looks straight back at the panorama's centre
+      if (this.backdropMesh) this.backdropMesh.visible = false
+      if (this.floorMesh) this.floorMesh.visible = false
+      if (this.depthRoom) this.depthRoom.visible = false
+      if (this.floorCard) this.floorCard.visible = false
+      if (this.panoSky) this.panoSky.visible = false
+      const r = this.panoRoom
+      if (!this.panoBox || this.panoBox.userData.tex !== t!.uuid) {
+        if (this.panoBox) { this.scene.remove(this.panoBox); this.panoBox.geometry.dispose() }
+        const w = r.left + r.right, hgt = r.floor + r.ceiling, d = r.front + r.back
+        const geo = new BoxGeometry(w, hgt, d, 24, 24, 24)
+        geo.translate((r.right - r.left) / 2, hgt / 2, (r.back - r.front) / 2) // camera centre at (0, floor, 0), floor at y = 0
+        const mat = new ShaderMaterial({
+          side: BackSide,
+          uniforms: { uMap: { value: t }, uCenter: { value: new Vector3(0, r.floor, 0) }, uTurn: { value: 0 } },
+          vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+          fragmentShader: `uniform sampler2D uMap; uniform vec3 uCenter; uniform float uTurn; varying vec3 vW;
+            void main(){
+              vec3 d = normalize(vW - uCenter);
+              float c = cos(uTurn), s = sin(uTurn);
+              d = vec3(c * d.x - s * d.z, d.y, s * d.x + c * d.z);
+              vec2 uv = vec2(atan(d.x, -d.z) / 6.2831853 + 0.5, asin(clamp(d.y, -1.0, 1.0)) / 3.1415927 + 0.5);
+              gl_FragColor = texture2D(uMap, uv);
+              #include <colorspace_fragment>
+            }`,
+        })
+        this.panoBox = new Mesh(geo, mat)
+        this.panoBox.userData.tex = t!.uuid
+        this.panoBox.raycast = () => {}
+        this.scene.add(this.panoBox)
+      }
+      ;(this.panoBox.material as ShaderMaterial).uniforms.uTurn.value = (this.backdrop.panoTurn ?? 0) * Math.PI / 180
+      this.panoBox.visible = true
+      this.helpers.visible = false
+      this.scene.background = this.bgColor
+      return
+    }
     if (pano) {  // 360° panorama, ground-projected: its floor lies flat at y = 0, so characters stand on it
       if (this.backdropMesh) this.backdropMesh.visible = false
       if (this.floorMesh) this.floorMesh.visible = false

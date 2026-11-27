@@ -470,6 +470,13 @@ function studioApi(): Plugin {
             return json(res, { ok: true, saved, seconds: Math.round((Date.now() - t0) / 1000) })
           }
 
+          // ---- 360° panorama room box (ai/pano_room.py): walls / floor / ceiling distances for a backdrop ----
+          if (req.method === 'GET' && path === '/api/panoroom') {
+            const name = decodeURIComponent(url.searchParams.get('name') || '')
+            const f = name && join(BACKDROPS, '.depth', name.replace(/[\\/]/g, '__') + '.room.json')
+            if (!f || !existsSync(f)) return json(res, { none: true })
+            return json(res, JSON.parse(readFileSync(f, 'utf8')))
+          }
           // ---- 360° worlds: panorama + fused cube-face depth (ai/pano_depth.py), viewed in /world360.html ----
           if (req.method === 'GET' && path === '/api/world360') {
             const W = join(homedir(), 'motion-ai/worlds', (url.searchParams.get('w') || 'bedroom').replace(/[^a-z0-9_-]/gi, ''))

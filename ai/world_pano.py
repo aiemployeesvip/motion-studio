@@ -14,6 +14,7 @@ ap.add_argument('--seed', type=int, default=12345)
 ap.add_argument('--8k', dest='k8', action='store_true', help='also run his 8K tiled upscale (slow on 8 GB)')
 ap.add_argument('--krea', default='krea2_turbo-Q4_K_M.gguf')
 ap.add_argument('--url', default='http://127.0.0.1:8188')
+ap.add_argument('--text', default='', help='make the panorama from this description (his text mode) instead of a photo')
 ap.add_argument('--from-2k', default='', help='upscale this existing 2K panorama to 8K (his 8K branch only)')
 a = ap.parse_args()
 t0 = time.time()
@@ -34,9 +35,16 @@ def upload(data: bytes, name: str):
 
 g = json.load(open(os.path.join(SKW, 'workflows', 'pano_v5_api.json')))
 # --- exactly what his stage_pano() does for photo mode ---
-g['9']['inputs']['value'] = False                 # image mode
-for k in ('12',): g.pop(k, None)                 # _one_lora(): drop the text-mode LoRA branch
-g['19']['inputs']['input_2'] = ['11', 0]
+if a.text:   # his text mode: text->360 LoRA branch only, prompt template from his pipeline
+    g['9']['inputs']['value'] = True
+    for k in ('13', '14', '15'): g.pop(k, None)
+    g['19']['inputs']['input_3'] = ['11', 0]
+    g['21']['inputs']['text'] = ('img-txt-2-360 A full 360 degree equirectangular panorama in 2:1 spherical projection, '
+                                 f'{a.text.rstrip(". ")}, photoreal, seamless wrap, level horizon.')
+else:
+    g['9']['inputs']['value'] = False                 # image mode
+    for k in ('12',): g.pop(k, None)                 # _one_lora(): drop the text-mode LoRA branch
+    g['19']['inputs']['input_2'] = ['11', 0]
 with open(a.image, 'rb') as f:
     g['35']['inputs']['image'] = upload(f.read(), f'world_input_{uuid.uuid4().hex[:6]}{os.path.splitext(a.image)[1]}') if not a.from_2k else 'x.png'
 g['36']['inputs']['h_fov_deg'] = float(a.hfov)
