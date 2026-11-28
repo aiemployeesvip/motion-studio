@@ -25,6 +25,7 @@ const ROOTS: Record<string, string> = {
 }
 const MODELS = join(DATA, 'studio/models')
 const BACKDROPS = join(DATA, 'studio/backdrops')
+const MOVES = join(DATA, 'studio/camera-moves')      // Create background: finished camera-move clips
 const IMAGE_TYPES = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif'])
 const MIME: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' }
 const SOUNDS = join(DATA, 'studio/sounds')
@@ -468,6 +469,67 @@ function studioApi(): Plugin {
               }
             }
             return json(res, { ok: true, saved, seconds: Math.round((Date.now() - t0) / 1000) })
+          }
+
+          // ---- Create background: picture (Z-Image Turbo) -> 2K 360 panorama -> camera move (CamTrol + Wan 1.3B) ----
+          // One job at a time (they all need the GPU). ai/create_background.py prints "STEP i/n: ..." and "RESULT {json}".
+          if (path.startsWith('/api/bg/')) {
+            const job = G.__bgJob as any
+            if (req.method === 'GET' && path === '/api/bg/job') return json(res, job ? { ...job, proc: undefined } : { none: true })
+            if (req.method === 'GET' && path === '/api/bg/file') {
+              const f = inside(MOVES, decodeURIComponent(url.searchParams.get('f') || ''))
+              if (!f || !existsSync(f)) return json(res, { error: 'missing' }, 404)
+              res.writeHead(200, { 'content-type': 'video/mp4', 'content-length': statSync(f).size }); return createReadStream(f).pipe(res)
+            }
+            if (req.method === 'GET' && path === '/api/bg/moves') {
+              mkdirSync(MOVES, { recursive: true })
+              return json(res, { items: readdirSync(MOVES).filter(f => f.endsWith('.mp4')).sort().reverse().slice(0, 12) })
+            }
+            if (req.method !== 'POST') return json(res, { error: 'not found' }, 404)
+            if (job && !job.done) return json(res, { error: `Still working on: ${job.title}` }, 409)
+            const b = JSON.parse((await readBody(req)).toString() || '{}')
+            const slug = (t: string) => String(t).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').slice(0, 5).join(' ') || 'background'
+            let args: string[], title: string, result: Record<string, string> = {}
+            if (path === '/api/bg/image') {
+              if (!String(b.prompt || '').trim()) return json(res, { error: 'Describe the place first' }, 400)
+              let name = `${slug(b.prompt)}.png`; for (let i = 2; existsSync(join(BACKDROPS, name)); i++) name = `${slug(b.prompt)} ${i}.png`
+              args = ['image', join(BACKDROPS, name), '--prompt', String(b.prompt)]; title = 'Making the picture'; result = { backdrop: name }
+            } else if (path === '/api/bg/pano') {
+              const src = inside(BACKDROPS, String(b.name || ''))
+              if (!src || !existsSync(src)) return json(res, { error: 'Pick or make a picture first' }, 400)
+              const name = String(b.name).replace(/\.[^.]+$/, '') + ' 360 (2K).png'
+              args = ['pano', src, join(BACKDROPS, name), '--room', join(BACKDROPS, '.depth', name.replace(/[\\/]/g, '__') + '.room.json'), '--prompt', String(b.prompt || '')]
+              title = 'Making the 360° panorama'; result = { backdrop: name }
+            } else if (path === '/api/bg/move') {
+              if (!b.image) return json(res, { error: 'Frame a shot of the backdrop first' }, 400)
+              const move = ['pan_left', 'pan_right', 'push_in'].includes(b.move) ? b.move : 'pan_left'
+              mkdirSync(MOVES, { recursive: true })
+              const view = join(MOVES, `.view-${Date.now()}.png`); writeFileSync(view, Buffer.from(String(b.image), 'base64'))
+              const out = `${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')} ${move}.mp4`
+              args = ['move', view, join(MOVES, out), '--move', move, '--prompt', String(b.prompt || '')]; title = 'Making the camera move'; result = { video: out }
+            } else return json(res, { error: 'not found' }, 404)
+            await freeAllVramForRoom()
+            const rp = await pidOnPort(8093); if (rp) { try { process.kill(rp) } catch {} }   // the depth server would hold VRAM
+            if (!(await up('http://127.0.0.1:8188/system_stats'))) detached('bash', [join(AI_DIR, 'start_comfy.sh')])
+            const j: any = G.__bgJob = { title, step: 'Starting the AI (ComfyUI)…', log: [], done: false, started: Date.now(), ...result }
+            if (!(await waitFor(() => up('http://127.0.0.1:8188/system_stats'), 180000))) { Object.assign(j, { done: true, error: 'ComfyUI didn\'t start (see logs/comfyui.log)' }); return json(res, j) }
+            const py = join(AI_HOME, 'ComfyUI/.venv/bin/python')
+            const p = spawn(py, ['-u', join(AI_DIR, 'create_background.py'), ...args], { cwd: AI_DIR })
+            const onLine = (line: string) => {
+              if (!line.trim()) return
+              j.log.push(line); if (j.log.length > 60) j.log.shift()
+              const m = line.match(/^STEP (\d+)\/(\d+): (.*)/); if (m) { j.step = m[3]; j.stepN = +m[1]; j.steps = +m[2] }
+              if (line.startsWith('RESULT ')) { try { const r = JSON.parse(line.slice(7)); j.seconds = r.seconds } catch {} }
+            }
+            let buf = ''
+            const feed = (d: Buffer) => { buf += d.toString(); const parts = buf.split('\n'); buf = parts.pop() || ''; parts.forEach(onLine) }
+            p.stdout.on('data', feed); p.stderr.on('data', feed)
+            p.on('close', (code) => {
+              j.done = true
+              if (code !== 0) { const last = j.log.filter((l: string) => l.startsWith('{')).pop() || j.log.slice(-1)[0] || ''; try { j.error = JSON.parse(last).error } catch { j.error = last || `stopped (${code})` } }
+              restoreAfterRoom()
+            })
+            return json(res, { ok: true, ...result })
           }
 
           // ---- 360° panorama room box (ai/pano_room.py): walls / floor / ceiling distances for a backdrop ----

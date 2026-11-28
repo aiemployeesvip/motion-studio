@@ -1165,6 +1165,56 @@ $('bdGo').onclick = async () => {
   await listBackdrops(); await setBackdropImage(made.name)
   msg.textContent = `✓ made in ${r.seconds}s — it's your backdrop now (Shift+Space to frame it)`
 }
+// ---------- 🪄 Create background: picture -> 2K 360° panorama -> camera move (CamTrol + Wan 1.3B) ----------
+let cbgMove = 'pan_left'
+$('cbgMove').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-move]'); if (!b) return
+  cbgMove = b.dataset.move!; $('cbgMove').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b))
+})
+async function cbgStart(path: string, body: Record<string, unknown>) {
+  const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json()).catch(e => ({ error: String(e) }))
+  if (r.error) { note(r.error, 'err'); return }
+  cbgMine = true; cbgPoll()
+}
+$('cbgImage').onclick = () => cbgStart('/api/bg/image', { prompt: $<HTMLTextAreaElement>('cbgPrompt').value })
+$('cbgPano').onclick = () => {
+  if (!ui.bgImage.value) return note('Pick or make a picture first (step ①)', 'err')
+  cbgStart('/api/bg/pano', { name: ui.bgImage.value, prompt: $<HTMLTextAreaElement>('cbgPrompt').value })
+}
+$('cbgGo').onclick = () => {
+  stage.backdrop.depth = false; stage.setDepth(null)
+  const cap = stage.captureBackdropView(1280)
+  if (!cap) return note('Put the backdrop in view first (not Ortho or Flat), framed the way you want the shot', 'err')
+  cbgStart('/api/bg/move', { image: cap.image.split(',')[1], move: cbgMove, prompt: $<HTMLTextAreaElement>('cbgPrompt').value })
+}
+let cbgTimer = 0, cbgSeen = '', cbgMine = false   // only apply results of jobs started from this page
+async function cbgClips() {
+  const r = await fetch('/api/bg/moves').then(r => r.json()).catch(() => ({ items: [] }))
+  $('cbgClips').innerHTML = (r.items as string[]).slice(0, 4).map(f => `<video src="/api/bg/file?f=${encodeURIComponent(f)}" controls loop muted playsinline title="${f.replace(/"/g, '')}"></video>`).join('')
+}
+async function cbgPoll() {
+  clearTimeout(cbgTimer)
+  const j = await fetch('/api/bg/job').then(r => r.json()).catch(() => ({ none: true }))
+  const busy = !j.none && !j.done
+  for (const id of ['cbgImage', 'cbgPano', 'cbgGo']) $<HTMLButtonElement>(id).disabled = busy
+  const box = $('cbgJob')
+  if (j.none) { box.textContent = ''; return }
+  const secs = Math.round(((j.done ? 0 : Date.now()) - j.started) / 1000)
+  if (busy) {
+    box.innerHTML = `<b>${j.title}…</b> ${j.stepN ? `step ${j.stepN} of ${j.steps}: ` : ''}${j.step} · ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` +
+      (j.steps ? `<progress max="${j.steps}" value="${(j.stepN || 1) - 1}"></progress>` : '')
+    cbgTimer = window.setTimeout(cbgPoll, 2000); return
+  }
+  const key = `${j.started}`
+  if (j.error) { box.textContent = `✗ ${j.title} stopped: ${j.error}`; return }
+  box.textContent = `✓ ${j.title.replace('Making', 'Made')} in ${j.seconds ?? '?'}s`
+  if (cbgSeen === key || !cbgMine) return
+  cbgSeen = key; cbgMine = false
+  if (j.backdrop) { await listBackdrops(); await setBackdropImage(j.backdrop) }
+  if (j.video) cbgClips()
+}
+$('cbg').addEventListener('toggle', () => { if (($('cbg') as HTMLDetailsElement).open) { cbgPoll(); cbgClips() } })
+
 ui.bgs.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-bg]'); if (b) setBg(b.dataset.bg!) })
 ui.bgColor.oninput = () => setBg(ui.bgColor.value)
 ui.bgImage.onchange = () => setBackdropImage(ui.bgImage.value)

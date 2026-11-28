@@ -14,6 +14,23 @@ An open-source 3D VTuber / animation studio: VRM characters, webcam motion captu
 
 Built with three.js + Vite in the browser, plus local Python / ComfyUI tools in `ai/`.
 
+## 🪄 Create background (in the app)
+
+Open the **Backdrop** panel → **🪄 Create background (AI)** and go step by step:
+
+1. **Describe the place → Make picture.** Z-Image Turbo paints it in about **30 seconds**. It becomes your backdrop.
+2. **Make 2K panorama.** The picture grows into a full **2K 360° panorama** in about **10–15 minutes**. Depth Pro 2 measures the
+   room, and the panorama is projected onto a room-shaped box you can stand a character in.
+3. **Move the camera.** Frame the shot you want on the stage, pick **Pan left**, **Pan right** or **Push in**, and press
+   **Make camera move**. Your framed shot is **upscaled first** (RealESRGAN ×2 plus a light Z-Image Turbo detail pass), then
+   the winning pipeline from our tests makes the move: Z-Image Turbo paints what the camera will discover, Depth Pro 2 builds
+   a point cloud that's rendered along the exact path, and Wan 2.1 Fun 1.3B Camera turns it into a clean video.
+
+> ⏱ **Each camera move takes roughly 5–10 minutes** on an RTX 4070 Laptop (8 GB VRAM). The finished clips appear under
+> the panel and are saved in `~/.local/share/ai-staff/studio/camera-moves/`.
+
+The app frees the GPU first (it pauses the voice models) and runs one step at a time to stay inside 8 GB.
+
 ## What's in it
 
 | Area | Files | What it does |
@@ -83,7 +100,9 @@ hf download unsloth/Z-Image-Turbo-GGUF z-image-turbo-Q4_K_M.gguf --local-dir dif
 hf download alibaba-pai/Z-Image-Turbo-Fun-Controlnet-Union-2.1 Z-Image-Turbo-Fun-Controlnet-Union-2.1-lite-2602-8steps.safetensors --local-dir model_patches   # 2 GB
 hf download Comfy-Org/Z-Image-Turbo split_files/vae/ae.safetensors --local-dir . && mkdir -p vae/zimage && mv split_files/vae/ae.safetensors vae/zimage/   # 0.34 GB
 hf download Comfy-Org/Flux-2-Klein-4B split_files/text_encoders/qwen_3_4b_fp4_flux2.safetensors --local-dir . && mv split_files/text_encoders/* text_encoders/   # Qwen3-4B text encoder
+hf download ai-forever/Real-ESRGAN RealESRGAN_x2.pth --local-dir upscale_models                 # 67 MB upscaler for camera moves
 ```
+For **step 2 (panoramas)**: Krea 2 Turbo Q4_K_M GGUF plus the SplatKit World 360 LoRAs (`krea2_t2i_360_erp_lora_v1`, `krea2_oedit_360_erp_outpaint_lora_v1`) and the [SplatKit World](https://github.com/mickmumpitz) node pack with `ai/install_splatkit_world_lowvram.sh`.
 Optional (other tools): `QuantStack/Wan2.2-TI2V-5B-GGUF` (Q8_0) + `wan2.2_vae` and the `Wan22_TI2V_5B_Turbo` LoRA for CamTrol with the 5B;
 `QuantStack/Wan2.2-Fun-5B-Control-Camera-GGUF`; Krea 2 Turbo Q4_K_M for panoramas.
 
