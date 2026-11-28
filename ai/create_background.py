@@ -14,8 +14,10 @@ from PIL import Image, ImageOps
 
 AI = os.path.dirname(os.path.abspath(__file__))
 HOME = os.path.expanduser(os.environ.get('MOTION_AI_HOME', '~/motion-ai'))
-PY = os.path.join(HOME, 'ComfyUI/.venv/bin/python')
-DP2 = os.path.join(HOME, 'ml-depth-pro-2/.venv/bin/python')
+sys.path.insert(0, AI)
+from venvpy import venv_python
+PY = venv_python(os.path.join(HOME, 'ComfyUI', '.venv'))
+DP2 = venv_python(os.path.join(HOME, 'ml-depth-pro-2', '.venv'))
 URL = 'http://127.0.0.1:8188'
 W, H = 832, 480
 ZI = {'unet': 'z-image-turbo-Q4_K_M.gguf', 'te': 'qwen_3_4b_fp4_flux2.safetensors', 'vae': 'zimage/ae.safetensors'}

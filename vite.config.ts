@@ -12,13 +12,15 @@
 //   /tts/*                     -> the local voice proxy (Qwen TTS), default http://127.0.0.1:8087
 //   /tts2/*                    -> Chatterbox Turbo voice server (laughs/sighs in the cloned voice), :8089
 import { defineConfig, type Plugin } from 'vite'
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync, createReadStream, unlinkSync } from 'node:fs'
-import { basename, extname, join, relative, resolve, sep } from 'node:path'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync, createReadStream, unlinkSync, openSync } from 'node:fs'
+import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path'
 import { homedir } from 'node:os'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { execFile, spawn } from 'node:child_process'
 
-const DATA = process.env.MOTION_STUDIO_DATA || join(homedir(), '.local/share/ai-staff')
+// app data: %APPDATA%\ai-staff (Windows), ~/Library/Application Support/ai-staff (macOS), ~/.local/share/ai-staff (Linux)
+const DATA = process.env.MOTION_STUDIO_DATA || (process.platform === 'win32' ? join(process.env.APPDATA || join(homedir(), 'AppData', 'Roaming'), 'ai-staff')
+  : process.platform === 'darwin' ? join(homedir(), 'Library', 'Application Support', 'ai-staff') : join(homedir(), '.local/share/ai-staff'))
 const ROOTS: Record<string, string> = {
   bundled: process.env.MOTION_STUDIO_BUNDLED || join(homedir(), 'Downloads/airi/packages/stage-ui-three/src/assets/vrm/animations'),
   library: join(DATA, 'anim/library'),
@@ -42,12 +44,28 @@ async function gpu() {
   const [used, total, name] = out.split(',').map(s => s.trim())
   return used ? { used: Number(used), total: Number(total), name } : null
 }
+/** Which process is listening on a local port (Linux: ss, macOS: lsof, Windows: netstat). 0 if none. */
 async function pidOnPort(port: number) {
-  const out = await run('ss', ['-ltnpH', `sport = :${port}`])
-  const m = /pid=(\d+)/.exec(out)
+  if (process.platform === 'win32') {
+    const out = await run('netstat', ['-ano', '-p', 'tcp'])
+    const line = out.split(/\r?\n/).find(l => new RegExp(`[:.]${port}\\s+\\S+\\s+LISTENING`, 'i').test(l))
+    return line ? Number(line.trim().split(/\s+/).pop()) || 0 : 0
+  }
+  if (process.platform === 'darwin') return Number((await run('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t'])).trim().split('\n')[0]) || 0
+  const m = /pid=(\d+)/.exec(await run('ss', ['-ltnpH', `sport = :${port}`]))
   return m ? Number(m[1]) : 0
 }
-const detached = (cmd: string, args: string[], cwd?: string) => spawn(cmd, args, { cwd, detached: true, stdio: 'ignore' }).unref()
+const detached = (cmd: string, args: string[], cwd?: string) => spawn(cmd, args, { cwd, detached: true, stdio: 'ignore', windowsHide: true }).unref()
+/** A virtual environment's Python: <venv>/Scripts/python.exe on Windows, <venv>/bin/python elsewhere. */
+const venvPy = (venv: string) => process.platform === 'win32' ? join(venv, 'Scripts', 'python.exe') : join(venv, 'bin', 'python')
+/** Start a long-running helper in the background with its output appended to a log file (no shell needed). */
+function detachedLog(cmd: string, args: string[], log: string, cwd?: string, env?: Record<string, string>) {
+  mkdirSync(dirname(log), { recursive: true })
+  const fd = openSync(log, 'a')
+  spawn(cmd, args, { cwd, detached: true, stdio: ['ignore', fd, fd], windowsHide: true, env: { ...process.env, ...env } }).unref()
+}
+/** Start the local ComfyUI (ai/start_comfy.py works on every OS). */
+const startComfy = () => detached(venvPy(join(AI_HOME, 'ComfyUI/.venv')), [join(AI_DIR, 'start_comfy.py')], AI_DIR)
 async function engineStatus() {
   const cb = await fetch('http://127.0.0.1:8089/health', { signal: AbortSignal.timeout(1500) }).then(r => r.json()).catch(() => null)
   return { qwen: { up: await up(`${QWEN}/v1/audio/voices`) }, chatterbox: { up: Boolean(cb), loaded: Boolean(cb?.loaded) }, gpu: await gpu() }
@@ -109,9 +127,9 @@ const AI_DIR = join(process.cwd(), 'ai')                      // our small adapt
 const AI_OUT = join(ROOTS.library, 'ai')
 mkdirSync(AI_OUT, { recursive: true })
 const AI_MODELS: Record<string, { python: string, script: string, vram: number }> = {
-  kimodo: { python: join(AI_HOME, 'kimodo/.venv/bin/python'), script: join(AI_DIR, 'kimodo_gen.py'), vram: 3500 },
-  ardy: { python: join(AI_HOME, 'ardy/.venv/bin/python'), script: join(AI_DIR, 'ardy_gen.py'), vram: 3500 },
-  motionbricks: { python: join(AI_HOME, 'motionbricks/.venv/bin/python'), script: join(AI_DIR, 'bricks_gen.py'), vram: 2500 },
+  kimodo: { python: venvPy(join(AI_HOME, 'kimodo/.venv')), script: join(AI_DIR, 'kimodo_gen.py'), vram: 3500 },
+  ardy: { python: venvPy(join(AI_HOME, 'ardy/.venv')), script: join(AI_DIR, 'ardy_gen.py'), vram: 3500 },
+  motionbricks: { python: venvPy(join(AI_HOME, 'motionbricks/.venv')), script: join(AI_DIR, 'bricks_gen.py'), vram: 2500 },
 }
 interface AiJob { id: string, model: string, prompt: string, status: 'running' | 'done' | 'error', pct: number, msg: string, log: string[], result?: string, error?: string, started: number }
 const aiJobs = new Map<string, AiJob>()
@@ -186,20 +204,20 @@ function restoreAfterRoom() {
 }
 async function ensureRoomServer() {
   if (!(await up(`${ROOM_URL}/health`))) {
-    const py = join(AI_HOME, 'ml-depth-pro-2/.venv/bin/python')
+    const py = venvPy(join(AI_HOME, 'ml-depth-pro-2/.venv'))
     const log = join(DATA, 'logs/room-server.log')
-    detached('bash', ['-c', `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True exec "${py}" "${join(AI_DIR, 'room_server.py')}" >> "${log}" 2>&1`], AI_DIR)
+    detachedLog(py, [join(AI_DIR, 'room_server.py')], log, AI_DIR, { PYTORCH_CUDA_ALLOC_CONF: 'expandable_segments:True' })
   }
   return waitFor(() => up(`${ROOM_URL}/health`), 120000)
 }
 async function ensureRoomBuilder() {
   if (!(await up('http://127.0.0.1:8188/system_stats'))) {
-    detached('bash', [join(AI_DIR, 'start_comfy.sh')])
+    startComfy()
   }
   if (!(await up(`${ROOM_URL}/health`))) {
-    const py = join(AI_HOME, 'ml-depth-pro-2/.venv/bin/python')
+    const py = venvPy(join(AI_HOME, 'ml-depth-pro-2/.venv'))
     const log = join(DATA, 'logs/room-server.log')
-    detached('bash', ['-c', `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True exec "${py}" "${join(AI_DIR, 'room_server.py')}" >> "${log}" 2>&1`], AI_DIR)
+    detachedLog(py, [join(AI_DIR, 'room_server.py')], log, AI_DIR, { PYTORCH_CUDA_ALLOC_CONF: 'expandable_segments:True' })
   }
   const ok1 = await waitFor(() => up(`${ROOM_URL}/health`), 120000)
   const ok2 = await waitFor(() => up('http://127.0.0.1:8188/system_stats'), 120000)
@@ -510,10 +528,10 @@ function studioApi(): Plugin {
             } else return json(res, { error: 'not found' }, 404)
             await freeAllVramForRoom()
             const rp = await pidOnPort(8093); if (rp) { try { process.kill(rp) } catch {} }   // the depth server would hold VRAM
-            if (!(await up('http://127.0.0.1:8188/system_stats'))) detached('bash', [join(AI_DIR, 'start_comfy.sh')])
+            if (!(await up('http://127.0.0.1:8188/system_stats'))) startComfy()
             const j: any = G.__bgJob = { title, step: 'Starting the AI (ComfyUI)…', log: [], done: false, started: Date.now(), ...result }
             if (!(await waitFor(() => up('http://127.0.0.1:8188/system_stats'), 180000))) { Object.assign(j, { done: true, error: 'ComfyUI didn\'t start (see logs/comfyui.log)' }); return json(res, j) }
-            const py = join(AI_HOME, 'ComfyUI/.venv/bin/python')
+            const py = venvPy(join(AI_HOME, 'ComfyUI/.venv'))
             const p = spawn(py, ['-u', join(AI_DIR, 'create_background.py'), ...args], { cwd: AI_DIR })
             const onLine = (line: string) => {
               if (!line.trim()) return
@@ -658,7 +676,7 @@ function studioApi(): Plugin {
               return json(res, { cached: true, ...JSON.parse(readFileSync(`${key}.json`, 'utf8')) })
             }
             if (req.method === 'POST' && path === '/api/depth') {
-              const py = join(AI_HOME, 'ml-depth-pro-2/.venv/bin/python')
+              const py = venvPy(join(AI_HOME, 'ml-depth-pro-2/.venv'))
               if (!existsSync(py)) return json(res, { error: 'Depth Pro 2 is not installed' }, 409)
               // building a room: nothing else on the graphics card (voice, Chatterbox, Audio2Face, idle builder)
               clearTimeout(G.__roomIdleTimer)
@@ -683,10 +701,10 @@ function studioApi(): Plugin {
 
           // ---- Audio2Face-3D: speech audio -> ARKit-52 face weights (CPU, no graphics memory) ----
           if (req.method === 'GET' && path === '/api/a2f') {
-            return json(res, { installed: existsSync(join(AI_HOME, 'a2f-venv/bin/python')) && existsSync(join(AI_HOME, 'Audio2Face-3D-SDK/_data/audio2face-models/audio2face-3d-v2.3-mark/network.onnx')) })
+            return json(res, { installed: existsSync(venvPy(join(AI_HOME, 'a2f-venv'))) && existsSync(join(AI_HOME, 'Audio2Face-3D-SDK/_data/audio2face-models/audio2face-3d-v2.3-mark/network.onnx')) })
           }
           if (req.method === 'POST' && (path === '/api/a2f' || path === '/api/a2f/live')) {
-            const py = join(AI_HOME, 'a2f-venv/bin/python')
+            const py = venvPy(join(AI_HOME, 'a2f-venv'))
             if (!existsSync(py)) return json(res, { error: 'Audio2Face is not installed' }, 409)
             const wav = await readBody(req, 50 * 1024 * 1024)
             // the always-on service (model stays loaded, GPU when available); start it on first use
@@ -816,8 +834,8 @@ function studioApi(): Plugin {
               return json(res, { ok: true, ...(await engineStatus()) })
             }
             if (name === 'chatterbox' && (action === 'start' || action === 'load')) {
-              if (!(await up('http://127.0.0.1:8089/health')) && existsSync(join(cbDir, 'venv/bin/python'))) {
-                detached(join(cbDir, 'venv/bin/python'), ['server.py'], cbDir)
+              if (!(await up('http://127.0.0.1:8089/health')) && existsSync(venvPy(join(cbDir, 'venv')))) {
+                detached(venvPy(join(cbDir, 'venv')), ['server.py'], cbDir)
                 await waitFor(() => up('http://127.0.0.1:8089/health'), 30000)
               }
               if (action === 'load') {

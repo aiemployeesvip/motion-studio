@@ -14,7 +14,9 @@ img = cv2.imread(a.image)[:, :, ::-1]; H, W = img.shape[:2]
 srcimg = cv2.imread(a.wide)[:, :, ::-1] if a.wide else img; SH, SW = srcimg.shape[:2]; LEFT = a.left if a.wide else 0
 pre = os.path.join(a.outdir, 'depth')
 if not os.path.exists(pre + '.json'):
-    py = os.path.expanduser('~/motion-ai/ml-depth-pro-2/.venv/bin/python')
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from venvpy import venv_python
+    py = venv_python(os.path.join(os.path.expanduser(os.environ.get('MOTION_AI_HOME', '~/motion-ai')), 'ml-depth-pro-2', '.venv'))
     out = subprocess.run([py, os.path.join(os.path.dirname(__file__), 'dp2_depth.py'), a.wide or a.image, pre, '--width', str(SW)], capture_output=True, text=True)
     meta = json.loads(out.stdout.strip().splitlines()[-1]); json.dump(meta, open(pre + '.json', 'w'))
 meta = json.load(open(pre + '.json'))

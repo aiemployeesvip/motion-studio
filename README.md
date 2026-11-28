@@ -1,123 +1,120 @@
 # Motion Studio
 
-An open-source 3D VTuber / animation studio: VRM characters, webcam motion capture,
-360° rooms from a single picture, and AI camera moves through those rooms.
+**An open-source 3D VTuber and animation studio.** VRM characters, webcam motion capture, 360° rooms made from a single
+sentence, and real AI camera moves through those rooms, all on one gaming laptop.
 
-> **Low VRAM by design.** Everything runs locally on one gaming laptop: **RTX 4070 Laptop GPU (8 GB VRAM) + 32 GB RAM**.
-> Every model is quantized (GGUF Q4/Q8) and loaded one at a time.
+![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)
+![Windows | macOS | Linux](https://img.shields.io/badge/runs%20on-Windows%20%7C%20macOS%20%7C%20Linux-informational)
+![8 GB VRAM](https://img.shields.io/badge/GPU-8%20GB%20VRAM-success)
+
+> **Low VRAM by design.** Built and tested on an **RTX 4070 Laptop GPU (8 GB VRAM) with 32 GB RAM**. Every model is
+> quantized (GGUF Q4/Q8) and loaded one at a time.
+
+![A character standing in a 360° bakery made by Create background, with the finished camera move under the panel](docs/studio.jpg)
 
 ## What it's good at
-- **VTubing and animation without a mocap suit:** webcam face, hand and body tracking drives any VRM character.
-- **Instant sets:** turn one picture into a 360° room you can stand a character in, with depth so the floor lines up.
-- **Camera moves through a still picture** that keep the room exactly as it is (CamTrol + Wan 1.3B, see below).
+
+- **VTubing and animation without a mocap suit:** webcam face, hand and body tracking drives any VRM character;
+  import your own animations (VRMA, FBX, BVH), cues and a sequencer.
+- **Instant sets from a sentence:** a picture, then a full 360° room around it, with depth so the floor lines up.
+- **Camera moves through a still picture** that keep the room exactly as it is: no warping, no invented furniture.
 - **Whole worlds on a laptop:** a low-VRAM version of SplatKit World (picture → 360° panorama → Gaussian splat).
 
-Built with three.js + Vite in the browser, plus local Python / ComfyUI tools in `ai/`.
+## 🪄 Create background
 
-## 🪄 Create background (in the app)
+In the app, open **Backdrop → 🪄 Create background (AI)**:
 
-Open the **Backdrop** panel → **🪄 Create background (AI)** and go step by step:
+| Step | What happens | Time on an RTX 4070 Laptop |
+|---|---|---|
+| **① Describe the place → Make picture** | Z-Image Turbo paints it; it becomes your backdrop | **~30 s** |
+| **② Make 2K panorama** | the picture grows into a 2K 360° panorama; Depth Pro 2 measures the room and it's projected onto a room-shaped box | **~10–15 min** |
+| **③ Make camera move** | frame the shot, pick Pan left / Pan right / Push in. The shot is **upscaled first** (RealESRGAN ×2 + a light Z-Image Turbo pass), then moved | **~5–10 min per camera move** |
 
-1. **Describe the place → Make picture.** Z-Image Turbo paints it in about **30 seconds**. It becomes your backdrop.
-2. **Make 2K panorama.** The picture grows into a full **2K 360° panorama** in about **10–15 minutes**. Depth Pro 2 measures the
-   room, and the panorama is projected onto a room-shaped box you can stand a character in.
-3. **Move the camera.** Frame the shot you want on the stage, pick **Pan left**, **Pan right** or **Push in**, and press
-   **Make camera move**. Your framed shot is **upscaled first** (RealESRGAN ×2 plus a light Z-Image Turbo detail pass), then
-   the winning pipeline from our tests makes the move: Z-Image Turbo paints what the camera will discover, Depth Pro 2 builds
-   a point cloud that's rendered along the exact path, and Wan 2.1 Fun 1.3B Camera turns it into a clean video.
+![The whole pipeline on a real run: picture, 2K panorama, and three frames of the camera move](docs/create-background.jpg)
 
-> ⏱ **Each camera move takes roughly 5–10 minutes** on an RTX 4070 Laptop (8 GB VRAM). The finished clips appear under
-> the panel and are saved in `~/.local/share/ai-staff/studio/camera-moves/`.
+<p align="center"><img src="docs/camera-move.gif" alt="The finished camera move: a smooth pan through the bakery" width="520"></p>
 
-The app frees the GPU first (it pauses the voice models) and runs one step at a time to stay inside 8 GB.
+The clips are listed under the panel and saved in your data folder under `studio/camera-moves/`. Before each step the app
+frees the GPU (it pauses the voice models) and runs one model at a time, so it stays inside 8 GB.
+
+## Camera moves: what we tested
+
+We tried 8 ways of moving a camera through a still room picture (5 rooms each, 832×480, 49 frames, on an 8 GB card). The winner:
+
+1. **Z-Image Turbo** (Q4_K_M) + **Fun ControlNet Union 2.1 lite** paints, once, what the camera will discover at the edge.
+2. **Depth Pro 2** turns the wider picture into a point cloud, rendered along the exact camera path (mesh-like z-buffered splats).
+3. **Wan 2.1 Fun 1.3B Control-Camera** (Q8) starts from those renders (denoise 0.55, 20 steps), takes the camera
+   conditioning too, and cleans them into a video.
+
+![The winning pipeline on five rooms: first, middle and last frame of each move](docs/camera-moves-5-rooms.jpg)
+
+What didn't work as well: Wan Fun 1.3B on its own (invents foreground objects), Wan 2.2 TI2V 5B with the Turbo LoRA at
+partial denoise (blocky and glittery), Wan 2.2 Fun 5B Camera (soft and hazy).
+
+## Quick start
+
+### 1. The studio (Windows, macOS, Linux)
+```bash
+git clone https://github.com/aiemployeesvip/motion-studio
+cd motion-studio
+npm install                 # needs Node.js 20+
+npm run dev                 # open http://127.0.0.1:5180 in Chrome or Firefox
+```
+That's everything you need for characters, mocap, cameras, backdrops and 360° rooms from panoramas you already have.
+
+### 2. The AI tools (for Create background)
+You need **git**, **Python 3.10–3.12** and, for speed, an **NVIDIA GPU with 8 GB** (Macs run it on Apple Silicon, slower).
+```bash
+pip install huggingface_hub
+python ai/setup_ai.py --list    # see what it installs (~32 GB of models)
+python ai/setup_ai.py           # ComfyUI + node packs + our nodes, Depth Pro 2, PyTorch for your GPU, all the models
+```
+It installs into `~/motion-ai` (set `MOTION_AI_HOME` to change it), works the same on Windows, macOS and Linux, and can be
+re-run any time (it skips what's already there). The studio starts ComfyUI itself when you press a button
+(`ai/start_comfy.py`).
+
+<details><summary><b>Run the steps from the command line instead</b></summary>
+
+```bash
+# Windows: use  %USERPROFILE%\motion-ai\ComfyUI\.venv\Scripts\python.exe  as PY
+PY=~/motion-ai/ComfyUI/.venv/bin/python
+$PY ai/start_comfy.py
+$PY ai/create_background.py image bakery.png --prompt "a sunny pastel bakery kitchen with shelves of bread"
+$PY ai/create_background.py pano bakery.png bakery360.png --room bakery.room.json
+$PY ai/create_background.py move my-shot.png move.mp4 --move pan_left        # or pan_right, push_in
+```
+</details>
 
 ## What's in it
 
 | Area | Files | What it does |
 |---|---|---|
-| Studio app | `src/`, `index.html` | VRM characters, cameras, backdrops, 360° panorama rooms (box or dome projection), recording |
-| Depth & rooms | `ai/dp2_depth.py`, `ai/pano_depth.py`, `ai/pano_room.py` | Depth from a picture; 360° depth via cube faces + scale-aligned fusion; room box from depth |
-| Camera moves (CamTrol) | `ai/zimage_outpaint.py`, `ai/camtrol_render.py`, `ai/cam_tests.py` | Outpaint → point-cloud render along the camera path → video model repairs it (see below) |
-| Low-VRAM world gen | `ai/splatkit_lowvram.py`, `ai/world_*.py` | Mickmumpitz's SplatKit World pipeline quantized to fit 8 GB VRAM / 30 GB RAM |
+| Studio app | `src/`, `index.html`, `vite.config.ts` | VRM characters, mocap, cameras, backdrops, 360° rooms (box or dome projection), recording |
+| Create background | `ai/create_background.py`, `ai/setup_ai.py`, `ai/start_comfy.py` | the three steps above, the installer, the ComfyUI starter |
+| Depth & rooms | `ai/dp2_depth.py`, `ai/pano_depth.py`, `ai/pano_room.py` | depth from a picture; 360° depth from cube faces with scale-aligned fusion; room box from depth |
+| Camera moves | `ai/zimage_outpaint.py`, `ai/camtrol_render.py`, `ai/cam_tests.py` | outpaint → point-cloud render along the path → video model |
+| Low-VRAM world gen | `ai/splatkit_lowvram.py`, `ai/world_*.py` | Mickmumpitz's SplatKit World, quantized to fit 8 GB VRAM |
 | ComfyUI nodes | `comfy_nodes/` | Wan 2.2 Fun **5B** Camera support + CamTrol latent; Matrix-3D 5B LoRA loader |
 
-## Camera moves: what worked best
+## Models and licences
 
-We tested 8 ways of making a camera move through a still room picture (5 rooms each, 832×480, 49 frames, on an 8 GB card).
-The clear winner:
+All models download from Hugging Face with `setup_ai.py`; none are in this repo. Check each model card before commercial use:
+Wan, Z-Image and the Fun ControlNet are Apache 2.0; **Apple Depth Pro 2 is research-only** (apple-amlr); Krea 2 and the
+SplatKit LoRAs have their own terms.
 
-1. **Z-Image Turbo** (Q4_K_M GGUF) + **Fun ControlNet Union 2.1 lite** outpaints the picture once in the direction the camera will move.
-2. **Depth Pro 2** turns the wider picture into a point cloud, which is rendered along the exact camera path
-   (mesh-like z-buffered splats, so near objects don't break into blocks).
-3. **Wan 2.1 Fun 1.3B Control-Camera** (Q8 GGUF) takes those renders as its starting latent (denoise 0.55, 20 steps)
-   plus the camera conditioning, and cleans them into a video.
+## Troubleshooting
 
-About 3.6 minutes per 3-second clip. The room stays exactly the original and the new space doesn't flicker.
+- **A step says ComfyUI didn't start:** see `logs/comfyui.log` in your data folder (`%APPDATA%\ai-staff`,
+  `~/Library/Application Support/ai-staff` or `~/.local/share/ai-staff`).
+- **Out of GPU memory:** close other GPU apps (games, other AI tools). Each step loads one model at a time.
+- **The camera move looks soft:** frame the shot closer on the stage; it's upscaled before the move, but more pixels in
+  your framed view still means more detail.
 
-```
-python ai/zimage_outpaint.py room.png room-wide.png --left 192
-python ai/camtrol_render.py room.png renders/ --wide room-wide.png --left 192
-python ai/cam_tests.py out/ camtrol13 room.png --renders renders/ --denoise 0.55
-```
-
-What didn't work as well: Wan Fun 1.3B on its own (invents foreground objects), Wan 2.2 TI2V 5B with the Turbo LoRA at
-partial denoise (blocky/glittery), Wan 2.2 Fun 5B Camera (soft/hazy).
-
-## Install: everything you need
-
-### 1. The studio (any OS)
-```bash
-# needs Node.js 20+
-git clone https://github.com/aiemployeesvip/motion-studio && cd motion-studio
-npm install
-npm run dev          # open http://127.0.0.1:5180 (Firefox or Chrome)
-```
-That's all you need for characters, mocap, cameras, backdrops and 360° rooms from panoramas you already have.
-
-### 2. The AI tools (Linux + NVIDIA, about 25 GB of downloads)
-```bash
-sudo apt install git python3-venv ffmpeg
-pip install -U "huggingface_hub[cli]"
-# ComfyUI with the GGUF loader
-git clone https://github.com/comfyanonymous/ComfyUI ~/motion-ai/ComfyUI && cd ~/motion-ai/ComfyUI
-python3 -m venv .venv && .venv/bin/pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
-.venv/bin/pip install -r requirements.txt opencv-python gguf
-git clone https://github.com/city96/ComfyUI-GGUF custom_nodes/ComfyUI-GGUF && .venv/bin/pip install -r custom_nodes/ComfyUI-GGUF/requirements.txt
-ln -s ~/motion-studio/comfy_nodes/* custom_nodes/         # our nodes: Wan Fun 5B Camera, CamTrol latent, Matrix-3D 5B
-# Depth Pro 2 (Apple; research-only licence)
-git clone https://github.com/apple-aiml-research/ml-depth-pro-2 ~/motion-ai/ml-depth-pro-2 && cd ~/motion-ai/ml-depth-pro-2
-python3 -m venv .venv && .venv/bin/pip install -e .        # its weights download on first use
-```
-
-### 3. Models for the camera-move pipeline (the winner)
-Run these from `~/motion-ai/ComfyUI/models`:
-```bash
-hf download QuantStack/Wan2.1-Fun-V1.1-1.3B-Control-Camera-GGUF Wan2.1-Fun-V1.1-1.3B-Control-Camera-Q8_0.gguf --local-dir diffusion_models   # 1.8 GB
-hf download Comfy-Org/Wan_2.1_ComfyUI_repackaged split_files/clip_vision/clip_vision_h.safetensors --local-dir .  && mv split_files/clip_vision/* clip_vision/   # 1.3 GB
-hf download Comfy-Org/Wan_2.1_ComfyUI_repackaged split_files/vae/wan_2.1_vae.safetensors --local-dir vae                                           # 0.25 GB
-hf download city96/umt5-xxl-encoder-gguf umt5-xxl-encoder-Q8_0.gguf --local-dir text_encoders                                                       # 6 GB
-hf download unsloth/Z-Image-Turbo-GGUF z-image-turbo-Q4_K_M.gguf --local-dir diffusion_models                                                    # 3.9 GB
-hf download alibaba-pai/Z-Image-Turbo-Fun-Controlnet-Union-2.1 Z-Image-Turbo-Fun-Controlnet-Union-2.1-lite-2602-8steps.safetensors --local-dir model_patches   # 2 GB
-hf download Comfy-Org/Z-Image-Turbo split_files/vae/ae.safetensors --local-dir . && mkdir -p vae/zimage && mv split_files/vae/ae.safetensors vae/zimage/   # 0.34 GB
-hf download Comfy-Org/Flux-2-Klein-4B split_files/text_encoders/qwen_3_4b_fp4_flux2.safetensors --local-dir . && mv split_files/text_encoders/* text_encoders/   # Qwen3-4B text encoder
-hf download ai-forever/Real-ESRGAN RealESRGAN_x2.pth --local-dir upscale_models                 # 67 MB upscaler for camera moves
-```
-For **step 2 (panoramas)**: Krea 2 Turbo Q4_K_M GGUF plus the SplatKit World 360 LoRAs (`krea2_t2i_360_erp_lora_v1`, `krea2_oedit_360_erp_outpaint_lora_v1`) and the [SplatKit World](https://github.com/mickmumpitz) node pack with `ai/install_splatkit_world_lowvram.sh`.
-Optional (other tools): `QuantStack/Wan2.2-TI2V-5B-GGUF` (Q8_0) + `wan2.2_vae` and the `Wan22_TI2V_5B_Turbo` LoRA for CamTrol with the 5B;
-`QuantStack/Wan2.2-Fun-5B-Control-Camera-GGUF`; Krea 2 Turbo Q4_K_M for panoramas.
-
-### 4. Make a camera move
-```bash
-~/motion-studio/ai/start_comfy.sh                      # ComfyUI on :8188 with RAM/VRAM limits
-PY=~/motion-ai/ComfyUI/.venv/bin/python
-$PY ai/zimage_outpaint.py room.png room-wide.png --left 192                       # ~25 s
-$PY ai/camtrol_render.py room.png renders/ --wide room-wide.png --left 192        # ~20 s (Depth Pro 2 + point cloud)
-$PY ai/cam_tests.py out/ camtrol13 room.png --renders renders/ --denoise 0.55     # ~3.5 min → out/camtrol13-room.mp4
-```
-Close other GPU apps first; each step loads one model at a time to stay inside 8 GB.
+## Related projects
+[AI Staff](https://github.com/aiemployeesvip/ai-staff-app) ·
+[GUI-Owl Agent](https://github.com/aiemployeesvip/gui-owl-agent) ·
+[Bonsai Phone Engine](https://github.com/aiemployeesvip/bonsai-phone-engine)
 
 ## Licence
-
-Motion Studio is released under the **GNU Affero General Public License v3.0** (see `LICENSE`).
-If you modify it and let people use it (including over a network), you must share your changes under the same licence.
-Third-party code keeps its own licence; see `THIRD_PARTY_NOTICES.md`.
+**GNU Affero General Public License v3.0** (see `LICENSE`). If you modify it and let people use it, including over a
+network, share your changes under the same licence. Third-party code keeps its own licence; see `THIRD_PARTY_NOTICES.md`.
