@@ -111,8 +111,8 @@ SplatKit LoRAs have their own terms.
   your framed view still means more detail.
 
 ## Related projects
-[AI Staff](https://github.com/aiemployeesvip/ai-staff-app) ·
-[GUI-Owl Agent](https://github.com/aiemployeesvip/gui-owl-agent) ·
+[Social Media Manager](https://github.com/aiemployeesvip/social-media-manager) ·
+[Automate Anything](https://github.com/aiemployeesvip/automate-anything) ·
 [AI Phone Studio](https://github.com/aiemployeesvip/ai-phone-studio)
 
 ## Licence
