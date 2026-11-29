@@ -88,6 +88,9 @@ and the watcher must find it there, or it's repainted. It's painted before the d
 ![The bakery before and after adding a potted plant in a drawn box](docs/add-object.jpg)
 ![That same potted plant through 5 camera moves: fly to it, orbit, zoom in + pan left, crane, parallax arc](docs/camera-move-plant.jpg)
 
+> **Work in progress:** adding objects isn't good enough yet. The plant comes out, but it doesn't sit in the room as well as it
+> should once the camera moves. A fix is on the way.
+
 We tested 5 scenes × 5 settings (25 clips, scored for flicker and invented objects). Best, now the defaults: paint the last
 view over its rough fill (denoise 0.7) with a "nothing new" prompt, a keyframe every 4th frame (every 2nd flickered more),
 watcher removal on. Rows A-E below: today's old way, the new defaults, + watcher reseed, + keyframe every 2nd frame, + removal.
