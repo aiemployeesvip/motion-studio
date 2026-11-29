@@ -97,6 +97,8 @@ watcher removal on. Rows A-E below: today's old way, the new defaults, + watcher
 
 ![Kitchen parallax arc with the 5 settings, one row each](docs/camera-move-settings.jpg)
 
+Every test, every score and the full pipeline: **[docs/camera-move-experiment.md](docs/camera-move-experiment.md)**.
+
 ### Camera moves from your cameras
 Every saved camera (Backdrop → **Cameras**) has a **🎥** button: pick any of the 143 motions from the dropdown (or
 🎯 click its end spot, or ✈ fly it), a size and a length, press **Make move**. It looks through that camera, makes the move with the same pipeline, and drops the clip onto the
