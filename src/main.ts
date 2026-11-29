@@ -1483,7 +1483,7 @@ $('cbgFly').onclick = async () => {
 let cbgTimer = 0, cbgSeen = '', cbgMine = false, cbgToSeq: number | null = null   // a 🎥 camera's move: put the clip on the sequencer here   // only apply results of jobs started from this page
 async function cbgClips() {
   const r = await fetch('/api/bg/moves').then(r => r.json()).catch(() => ({ items: [] }))
-  $('cbgClips').innerHTML = (r.items as string[]).slice(0, 4).map(f => `<video src="/api/bg/file?f=${encodeURIComponent(f)}" data-name="${f.replace(/"/g, '')}" draggable="true" controls loop muted playsinline title="${f.replace(/"/g, '')} · drag onto the sequencer"></video>`).join('')
+  $('cbgClips').innerHTML = (r.items as string[]).slice(0, 6).map(f => `<video src="/api/bg/file?f=${encodeURIComponent(f)}" data-name="${f.replace(/"/g, '')}" draggable="true" controls loop muted playsinline title="${f.replace(/"/g, '')} · drag onto the sequencer"></video>`).join('')
 }
 // drag a finished camera move onto the sequencer's timeline
 $('cbgClips').addEventListener('dragstart', (e) => {
