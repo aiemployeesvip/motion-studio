@@ -113,7 +113,7 @@ SplatKit LoRAs have their own terms.
 ## Related projects
 [AI Staff](https://github.com/aiemployeesvip/ai-staff-app) ·
 [GUI-Owl Agent](https://github.com/aiemployeesvip/gui-owl-agent) ·
-[AI Phone Call](https://github.com/aiemployeesvip/ai-phone-call)
+[AI Phone Studio](https://github.com/aiemployeesvip/ai-phone-studio)
 
 ## Licence
 **GNU Affero General Public License v3.0** (see `LICENSE`). If you modify it and let people use it, including over a
