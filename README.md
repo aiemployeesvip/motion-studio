@@ -78,12 +78,27 @@ W/S forward/back · A/D sideways · R/F up/down · ←/→ turn · ↑/↓ look 
 
 `python ai/frame_gen.py IN.mp4 OUT.mp4 --passes 1` also doubles the frame rate of any video.
 
+### The watcher: nothing invented, things added on purpose
+A small vision model (**Qwen3-VL-4B**, Apache-2.0, ~2.9 GB, on the GPU for a few seconds) checks the painted last frame with
+**bounding boxes**: any object sitting mostly in the painted part that wasn't in your picture is boxed, Z-Image paints just
+that box over as plain surface, and the watcher checks again (on by default). With **▭ Add something** you drag a box on
+the stage and say what goes there; Z-Image paints it inside the box (inpaint guidance 0.5, small boxes on an enlarged crop)
+and the watcher must find it there, or it's repainted. It's painted before the depth step, so it's 3D for the whole move.
+
+![The bakery before and after adding a potted plant in a drawn box](docs/add-object.jpg)
+![That same potted plant through 5 camera moves: fly to it, orbit, zoom in + pan left, crane, parallax arc](docs/camera-move-plant.jpg)
+
+We tested 5 scenes × 5 settings (25 clips, scored for flicker and invented objects). Best, now the defaults: paint the last
+view over its rough fill (denoise 0.7) with a "nothing new" prompt, a keyframe every 4th frame (every 2nd flickered more),
+watcher removal on. Rows A-E below: today's old way, the new defaults, + watcher reseed, + keyframe every 2nd frame, + removal.
+
+![Kitchen parallax arc with the 5 settings, one row each](docs/camera-move-settings.jpg)
+
 ### Camera moves from your cameras
 Every saved camera (Backdrop → **Cameras**) has a **🎥** button: pick any of the 143 motions from the dropdown (or
 🎯 click its end spot, or ✈ fly it), a size and a length, press **Make move**. It looks through that camera, makes the move with the same pipeline, and drops the clip onto the
 sequencer at the playhead.
 
-![A camera's 🎥 dropdown, and its finished move on the sequencer's video row](docs/camera-controller.jpg)
 
 ### Video on the sequencer, frame by frame
 The sequencer has a **🎬 Video** row. Drag a finished camera move from under the Create background panel (or any video

@@ -1155,6 +1155,50 @@ function flyCamera(): Promise<FlyPath | null> {
     raf = requestAnimationFrame(step)
   })
 }
+// ▭ things to add on purpose: drag a box on the stage, say what goes in it
+type AddBox = { what: string, box: [number, number, number, number] }
+let cbgAdds: AddBox[] = []
+function pickBox(): Promise<[number, number, number, number] | null> {
+  return new Promise((done) => {
+    const vp = ui.viewport, r = vp.getBoundingClientRect()
+    const shield = document.createElement('div'); shield.className = 'box-shield'
+    const rect = document.createElement('div'); rect.className = 'box-draw'; rect.hidden = true
+    shield.append(rect); vp.append(shield)
+    note('▭ Drag a box on the stage where it should go (Esc cancels)', 'ok')
+    let x0 = 0, y0 = 0
+    const at = (e: PointerEvent) => [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]
+    const show = (a: number[], b: number[]) => Object.assign(rect.style, { left: `${Math.min(a[0], b[0]) * 100}%`, top: `${Math.min(a[1], b[1]) * 100}%`,
+      width: `${Math.abs(b[0] - a[0]) * 100}%`, height: `${Math.abs(b[1] - a[1]) * 100}%` })
+    const end = (v: [number, number, number, number] | null) => { shield.remove(); window.removeEventListener('keydown', esc, true); done(v) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); end(null) } }
+    window.addEventListener('keydown', esc, true)
+    shield.onpointerdown = (e) => { shield.setPointerCapture(e.pointerId); [x0, y0] = at(e); rect.hidden = false; show([x0, y0], [x0, y0]) }
+    shield.onpointermove = (e) => { if (!rect.hidden) show([x0, y0], at(e)) }
+    shield.onpointerup = (e) => {
+      const [x1, y1] = at(e)
+      if (Math.abs(x1 - x0) < 0.02 || Math.abs(y1 - y0) < 0.02) { note('Drag a bigger box', 'err'); end(null); return }
+      end([Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)])
+    }
+  })
+}
+function renderAdds() {
+  $('cbgAddList').innerHTML = cbgAdds.map((a, i) => `<span class="add-chip">${a.what.replace(/[<&]/g, '')} <button class="icon" data-i="${i}" title="Don't add this">✕</button></span>`).join('')
+  let layer = document.getElementById('addBoxes')
+  if (!layer) { layer = document.createElement('div'); layer.id = 'addBoxes'; layer.className = 'add-boxes'; ui.viewport.append(layer) }
+  layer.innerHTML = cbgAdds.map(a => `<div class="add-box" style="left:${a.box[0] * 100}%;top:${a.box[1] * 100}%;width:${(a.box[2] - a.box[0]) * 100}%;height:${(a.box[3] - a.box[1]) * 100}%"><span>${a.what.replace(/[<&]/g, '')}</span></div>`).join('')
+}
+$('cbgAdd').onclick = async () => {
+  const box = await pickBox(); if (!box) return
+  const what = prompt('What should go in that box? (e.g. a potted plant, a floor lamp, a cat sleeping)')?.trim()
+  if (!what) return
+  cbgAdds.push({ what, box }); renderAdds()
+  note(`▭ ${what} will be painted into that box on the next camera move`, 'ok')
+}
+$('cbgAddList').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('button[data-i]'); if (!b) return
+  cbgAdds.splice(Number(b.dataset.i), 1); renderAdds()
+})
+
 /** Frame the shot from where the camera is now and start the move (a list move, a clicked spot or a flown path). */
 async function startCameraMove(how: { move?: string, target?: [number, number], path?: FlyPath }, opts: { scale: string, seconds: string, engine?: string, label: string, toSeq?: boolean }) {
   stage.backdrop.depth = false; stage.setDepth(null)
@@ -1163,9 +1207,10 @@ async function startCameraMove(how: { move?: string, target?: [number, number], 
   if (!cap) { note('Put the backdrop in view first (not Ortho or Flat), framed the way you want the shot', 'err'); return }
   if (opts.toSeq) cbgToSeq = seq.time
   const move = how.move ?? (how.target ? 'click spot' : 'flown path')
-  const ok = await cbgStart('/api/bg/move', { image: cap.image.split(',')[1], move, target: how.target, path: how.path, engine: how.move ? opts.engine ?? 'fast' : 'fast',
+  const adds = cbgAdds.slice()
+  const ok = await cbgStart('/api/bg/move', { image: cap.image.split(',')[1], move, target: how.target, path: how.path, adds, engine: how.move ? opts.engine ?? 'fast' : 'fast',
     prompt: $<HTMLTextAreaElement>('cbgPrompt').value, scale: opts.scale, seconds: opts.seconds })
-  if (ok) note(`🎥 Making ${opts.label}… (progress in Backdrop → Create background)`, 'ok')
+  if (ok) { note(`🎥 Making ${opts.label}${adds.length ? ` with ${adds.map(x => x.what).join(', ')}` : ''}… (progress in Backdrop → Create background)`, 'ok'); cbgAdds = []; renderAdds() }
 }
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && spotPick) { ui.viewport.classList.remove('picking'); const f = spotPick; spotPick = null; f(null); note('Cancelled', 'ok') } }, true)
 

@@ -538,6 +538,12 @@ function studioApi(): Plugin {
               const view = join(MOVES, `.view-${Date.now()}.png`); writeFileSync(view, Buffer.from(String(b.image), 'base64'))
               const out = `${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')} ${move.replace(/[^\w]+/g, ' ').trim().slice(0, 40)}.mp4`
               args = ['move', view, join(MOVES, out), '--move', move, '--engine', engine, '--scale', String(scale), '--seconds', String(seconds), '--prompt', String(b.prompt || '')]
+              // ▭ things to add, each in a box drawn on the stage (painted into the starting picture, checked by the watcher)
+              for (const ad of (Array.isArray(b.adds) ? b.adds : []).slice(0, 6)) {
+                const what = String(ad?.what || '').replace(/[^\w ,.'-]/g, ' ').trim().slice(0, 60)
+                const bx = (Array.isArray(ad?.box) ? ad.box : []).map((v: unknown) => Math.min(1, Math.max(0, Number(v) || 0)))
+                if (what && bx.length === 4 && bx[2] > bx[0] && bx[3] > bx[1]) args.push('--add-shot', `${what}@${bx.map((v: number) => v.toFixed(4)).join(',')}`)
+              }
               // 🎯 a clicked end spot, or ✈ a camera path flown with the keyboard (the fast engine only)
               const tu = Number(b.target?.[0]), tv = Number(b.target?.[1])
               if (Number.isFinite(tu) && Number.isFinite(tv)) args.push('--engine', 'fast', '--target', `${Math.min(1, Math.max(0, tu))},${Math.min(1, Math.max(0, tv))}`)

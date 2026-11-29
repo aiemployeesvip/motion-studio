@@ -237,7 +237,7 @@ def cmd_end(a):
     rgb, hit, _, st = Cloud(img, D, th, tv).render(pos, R, th, tv, H, W)
     st = cv2.morphologyEx(st.astype(np.uint8), cv2.MORPH_OPEN, np.ones((7, 7), np.uint8)) > 0   # only big stretched patches, not noisy depth
     mask = ((~hit) | st).astype(np.uint8) * 255
-    mask = cv2.dilate(mask, np.ones((9, 9), np.uint8))           # a margin so the painted part blends in
+    mask = cv2.dilate(mask, np.ones((a.dilate, a.dilate), np.uint8))   # a margin so the painted part blends in
     rgb = cv2.inpaint(np.ascontiguousarray(rgb), ((~hit).astype(np.uint8) * 255), 3, cv2.INPAINT_TELEA)   # rough colours under the paint
     save(os.path.join(a.outdir, 'end_raw.png'), rgb); save(os.path.join(a.outdir, 'end_mask.png'), mask)
     json.dump({'med': med, 'hfov': meta['hfov'], 'vfov': meta['vfov'], 'segments': segs, 'scale': a.scale},
@@ -296,7 +296,7 @@ if __name__ == '__main__':
     sub.add_parser('moves')
     p = sub.add_parser('parse'); p.add_argument('spec')
     p = sub.add_parser('end'); p.add_argument('shot'); p.add_argument('outdir'); p.add_argument('--move', default=''); p.add_argument('--scale', type=float, default=1.0)
-    p.add_argument('--target', default=''); p.add_argument('--path-file', default='')
+    p.add_argument('--target', default=''); p.add_argument('--path-file', default=''); p.add_argument('--dilate', type=int, default=9)
     p = sub.add_parser('keys'); p.add_argument('shot'); p.add_argument('end'); p.add_argument('outdir'); p.add_argument('--work', required=True)
     p.add_argument('--frames', type=int, default=97); p.add_argument('--every', type=int, default=4)
     a = ap.parse_args()

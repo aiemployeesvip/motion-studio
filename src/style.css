@@ -379,3 +379,11 @@ input[type=text], input[type=password], textarea { background: var(--panel2); bo
 .spot-mark::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; background: var(--accent); border-radius: 50%; }
 .fly-bar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 6; background: #14151be6; border: 1px solid var(--accent); border-radius: 10px; padding: 6px 12px; font-size: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; max-width: 92%; }
 .fly-bar .fly-t { color: var(--accent2); font-variant-numeric: tabular-nums; }
+/* ▭ boxes for things to add on purpose */
+.box-shield { position: absolute; inset: 0; z-index: 7; cursor: crosshair; }
+.box-draw, .add-box { position: absolute; border: 2px dashed #ffd34d; background: #ffd34d1a; border-radius: 3px; pointer-events: none; }
+.add-boxes { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.add-box span { position: absolute; left: 0; top: -20px; font-size: 11px; background: #ffd34d; color: #1b1500; padding: 1px 6px; border-radius: 4px; white-space: nowrap; }
+.cbg-adds { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; }
+.add-chip { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; background: #3a3320; border: 1px solid #ffd34d77; border-radius: 99px; padding: 1px 2px 1px 8px; }
+.add-chip button { padding: 0 5px; }
