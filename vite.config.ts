@@ -538,6 +538,15 @@ function studioApi(): Plugin {
               const view = join(MOVES, `.view-${Date.now()}.png`); writeFileSync(view, Buffer.from(String(b.image), 'base64'))
               const out = `${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')} ${move.replace(/[^\w]+/g, ' ').trim().slice(0, 40)}.mp4`
               args = ['move', view, join(MOVES, out), '--move', move, '--engine', engine, '--scale', String(scale), '--seconds', String(seconds), '--prompt', String(b.prompt || '')]
+              // 🎯 a clicked end spot, or ✈ a camera path flown with the keyboard (the fast engine only)
+              const tu = Number(b.target?.[0]), tv = Number(b.target?.[1])
+              if (Number.isFinite(tu) && Number.isFinite(tv)) args.push('--engine', 'fast', '--target', `${Math.min(1, Math.max(0, tu))},${Math.min(1, Math.max(0, tv))}`)
+              else if (b.path && Array.isArray(b.path.t) && b.path.t.length >= 2 && b.path.t.length <= 200) {
+                const keys = ['t', 'px', 'py', 'pz', 'yaw', 'pitch', 'roll'], clean: Record<string, number[]> = {}
+                for (const k of keys) clean[k] = (Array.isArray(b.path[k]) ? b.path[k] : []).slice(0, 200).map((x: unknown) => Math.max(-1e3, Math.min(1e3, Number(x) || 0)))
+                const pf = view.replace(/\.png$/, '.json'); writeFileSync(pf, JSON.stringify({ path: clean }))
+                args.push('--engine', 'fast', '--path-file', pf)
+              }
               title = 'Making the camera move'; result = { video: out }
             } else return json(res, { error: 'not found' }, 404)
             await freeAllVramForRoom()

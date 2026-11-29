@@ -1,4 +1,4 @@
-import { Vector3 } from 'three'
+import { Euler, Quaternion, Vector3 } from 'three'
 import { Stage, type Shot, type View, type StudioCamera } from './stage'
 import { Character, DEFAULT_CUES, loadSoundClip, type CharacterConfig, type CueAnim } from './character'
 import { ChatWindow } from './chat'
@@ -1088,6 +1088,87 @@ function renderCams() {
     cams.list.appendChild(li)
   })
 }
+// ---------- 🎯 click the end spot · ✈ fly the camera with the keyboard (both feed the same camera-move pipeline) ----------
+let spotPick: ((p: { u: number, v: number } | null) => void) | null = null
+function pickSpot(): Promise<{ u: number, v: number } | null> {
+  spotPick?.(null)
+  ui.viewport.classList.add('picking')
+  note('🎯 Click on the stage where the camera should end up (Esc cancels)', 'ok')
+  return new Promise(r => { spotPick = r })
+}
+type FlyPath = { t: number[], px: number[], py: number[], pz: number[], yaw: number[], pitch: number[], roll: number[] }
+let flying = false
+/** Fly the stage camera with the keyboard and record the path. Resolves with the path (relative to where you started,
+ *  in units of the distance to what you were looking at) and puts the camera back where it started, or null if cancelled. */
+function flyCamera(): Promise<FlyPath | null> {
+  if (flying) return Promise.resolve(null)
+  flying = true
+  const cam = stage.camera, p0 = cam.position.clone(), q0 = cam.quaternion.clone(), t0 = stage.controls.target.clone(), fov = stage.persp.fov
+  const ref = Math.max(0.3, p0.distanceTo(t0)), qInv = q0.clone().invert()
+  stage.controls.enabled = false; stage.freeFly = true
+  const keys = new Set<string>(), rec: { t: number, p: Vector3, q: Quaternion }[] = []
+  const bar = document.createElement('div'); bar.className = 'fly-bar'
+  bar.innerHTML = `<b>✈ Flying the camera</b> <span>W/S forward · A/D sideways · R/F up/down · ←/→ turn · ↑/↓ look up/down · Q/E roll · Shift faster</span> <span class="fly-t">0.0 s</span> <b>Enter</b> done · <b>Esc</b> cancel`
+  ui.viewport.append(bar)
+  const MOVE = new Set(['w', 's', 'a', 'd', 'r', 'f', 'q', 'e', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'shift'])
+  return new Promise((done) => {
+    let last = performance.now(), raf = 0, started = -1
+    const finish = (ok: boolean) => {
+      cancelAnimationFrame(raf); window.removeEventListener('keydown', kd, true); window.removeEventListener('keyup', ku, true); bar.remove()
+      stage.freeFly = false; stage.controls.enabled = true; flying = false
+      cam.up.set(0, 1, 0); stage.putCamera([p0.x, p0.y, p0.z], [t0.x, t0.y, t0.z], fov); cam.quaternion.copy(q0)
+      if (!ok || rec.length < 3) { if (ok) note('Nothing was flown — hold a key (W, A, S, D…) to move the camera', 'err'); done(null); return }
+      const T = rec[rec.length - 1].t - rec[0].t || 1, n = Math.min(41, rec.length), path: FlyPath = { t: [], px: [], py: [], pz: [], yaw: [], pitch: [], roll: [] }
+      for (let i = 0; i < n; i++) {   // evenly in time
+        const want = rec[0].t + T * i / (n - 1)
+        const s = rec.find(r => r.t >= want - 1e-6) ?? rec[rec.length - 1]
+        const lp = s.p.clone().sub(p0).applyQuaternion(qInv).divideScalar(ref)
+        const e = new Euler().setFromQuaternion(qInv.clone().multiply(s.q), 'YXZ'), deg = 180 / Math.PI
+        path.t.push(+(i / (n - 1)).toFixed(4)); path.px.push(+lp.x.toFixed(4)); path.py.push(+lp.y.toFixed(4)); path.pz.push(+lp.z.toFixed(4))
+        path.yaw.push(+(e.y * deg).toFixed(2)); path.pitch.push(+(e.x * deg).toFixed(2)); path.roll.push(+(e.z * deg).toFixed(2))
+      }
+      done(path)
+    }
+    const kd = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase()
+      if (k === 'enter') finish(true)
+      else if (k === 'escape') finish(false)
+      else if (MOVE.has(k)) keys.add(k)
+      else return
+      e.preventDefault(); e.stopImmediatePropagation()
+    }
+    const ku = (e: KeyboardEvent) => { const k = e.key.toLowerCase(); if (MOVE.has(k)) { keys.delete(k); e.preventDefault(); e.stopImmediatePropagation() } }
+    window.addEventListener('keydown', kd, true); window.addEventListener('keyup', ku, true)
+    const step = () => {
+      const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now
+      const fast = keys.has('shift') ? 2.5 : 1, mv = ref * 0.35 * fast * dt, rt = (35 * Math.PI / 180) * fast * dt
+      const k = (a: string) => (keys.has(a) ? 1 : 0)
+      const moving = [...keys].some(x => x !== 'shift')
+      if (moving) {
+        cam.translateZ((k('s') - k('w')) * mv); cam.translateX((k('d') - k('a')) * mv); cam.translateY((k('r') - k('f')) * mv)
+        cam.rotateY((k('arrowleft') - k('arrowright')) * rt); cam.rotateX((k('arrowup') - k('arrowdown')) * rt); cam.rotateZ((k('q') - k('e')) * rt)
+        if (started < 0) { started = now; rec.push({ t: 0, p: p0.clone(), q: q0.clone() }) }
+      }
+      if (started >= 0) { rec.push({ t: (now - started) / 1000, p: cam.position.clone(), q: cam.quaternion.clone() }); bar.querySelector('.fly-t')!.textContent = `${((now - started) / 1000).toFixed(1)} s` }
+      raf = requestAnimationFrame(step)
+    }
+    raf = requestAnimationFrame(step)
+  })
+}
+/** Frame the shot from where the camera is now and start the move (a list move, a clicked spot or a flown path). */
+async function startCameraMove(how: { move?: string, target?: [number, number], path?: FlyPath }, opts: { scale: string, seconds: string, engine?: string, label: string, toSeq?: boolean }) {
+  stage.backdrop.depth = false; stage.setDepth(null)
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))
+  const cap = stage.captureBackdropView(1280)
+  if (!cap) { note('Put the backdrop in view first (not Ortho or Flat), framed the way you want the shot', 'err'); return }
+  if (opts.toSeq) cbgToSeq = seq.time
+  const move = how.move ?? (how.target ? 'click spot' : 'flown path')
+  const ok = await cbgStart('/api/bg/move', { image: cap.image.split(',')[1], move, target: how.target, path: how.path, engine: how.move ? opts.engine ?? 'fast' : 'fast',
+    prompt: $<HTMLTextAreaElement>('cbgPrompt').value, scale: opts.scale, seconds: opts.seconds })
+  if (ok) note(`🎥 Making ${opts.label}… (progress in Backdrop → Create background)`, 'ok')
+}
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && spotPick) { ui.viewport.classList.remove('picking'); const f = spotPick; spotPick = null; f(null); note('Cancelled', 'ok') } }, true)
+
 // 🎥 a camera move from a saved camera: the same pipeline as Create background ③ (Depth Pro 2 point cloud ->
 // Z-Image Turbo paints only the last view -> Open-Frame-gen Nano makes the frames between), picked from a dropdown.
 // The finished clip goes onto the sequencer's video row at the playhead.
@@ -1101,6 +1182,7 @@ function camMovePanel(c: StudioCamera) {
     <div class="row gap"><select class="cm-scale" title="How far the camera goes"><option value="0.5">Small</option><option value="1" selected>Medium</option><option value="1.6">Large</option></select>
     <select class="cm-secs" title="Length"><option value="3">3 s</option><option value="4" selected>4 s</option><option value="6">6 s</option><option value="8">8 s</option></select>
     <button class="primary cm-go">Make move</button></div>
+    <div class="row gap"><button class="ghost cm-spot" title="Click on the stage where this camera's move should end">🎯 Click end spot</button><button class="ghost cm-fly" title="Fly this camera with the keyboard; the move follows your path">✈ Fly it</button></div>
     <p class="hint">~2 min on an 8 GB GPU. The clip lands on the sequencer's 🎬 Video row at the playhead.</p>`
   const sel = box.querySelector<HTMLSelectElement>('.cm-move')!, own = box.querySelector<HTMLInputElement>('.cm-own')!
   sel.onchange = () => { own.hidden = sel.value !== '__own'; (c as any).move = sel.value; saveCams(); if (!own.hidden) own.focus() }
@@ -1109,17 +1191,26 @@ function camMovePanel(c: StudioCamera) {
     const move = sel.value === '__own' ? own.value.trim() : sel.value
     if (!move) return note('Write the camera motion first, e.g. zoom in then pan left', 'err')
     if (sel.value === '__own' && !customOk(move)) return note('Use words like zoom in, pan left, tilt up, truck right, pedestal up, roll cw, rotate cw, joined with "then" or "+"', 'err')
-    lookThrough(c)
-    for (let i = 0; i < 40 && (stage as any).tween; i++) await new Promise(r => setTimeout(r, 50))   // let the view settle on the camera
-    stage.backdrop.depth = false; stage.setDepth(null)
-    const cap = stage.captureBackdropView(1280)
-    if (!cap) return note('This camera needs the backdrop in view (not Ortho or Flat)', 'err')
-    cbgToSeq = seq.time
-    cbgStart('/api/bg/move', { image: cap.image.split(',')[1], move, engine: 'fast', prompt: $<HTMLTextAreaElement>('cbgPrompt').value,
-      scale: box.querySelector<HTMLSelectElement>('.cm-scale')!.value, seconds: box.querySelector<HTMLSelectElement>('.cm-secs')!.value })
-    note(`🎥 Making ${sel.selectedOptions[0]?.textContent === '✏️ Your own…' ? move : sel.selectedOptions[0]?.textContent} from ${c.name}… (progress in Backdrop → Create background)`, 'ok')
+    await settleOn(c)
+    await startCameraMove({ move }, { ...camOpts(), label: `${sel.value === '__own' ? move : sel.selectedOptions[0]?.textContent} from ${c.name}`, toSeq: true })
+  }
+  const camOpts = () => ({ scale: box.querySelector<HTMLSelectElement>('.cm-scale')!.value, seconds: box.querySelector<HTMLSelectElement>('.cm-secs')!.value })
+  box.querySelector<HTMLButtonElement>('.cm-spot')!.onclick = async () => {
+    await settleOn(c)
+    const at = await pickSpot(); if (!at) return
+    await startCameraMove({ target: [at.u, at.v] }, { ...camOpts(), label: `a move to the spot you clicked, from ${c.name}`, toSeq: true })
+  }
+  box.querySelector<HTMLButtonElement>('.cm-fly')!.onclick = async () => {
+    await settleOn(c)
+    const path = await flyCamera(); if (!path) return
+    await settleOn(c)
+    await startCameraMove({ path }, { ...camOpts(), label: `your flown path from ${c.name}`, toSeq: true })
   }
   return box
+}
+async function settleOn(c: StudioCamera) {
+  lookThrough(c)
+  for (let i = 0; i < 40 && (stage as any).tween; i++) await new Promise(r => setTimeout(r, 50))   // let the view settle on the camera
 }
 function lookThrough(c: StudioCamera) {
   camSel = c.id; lookingAt = c.id
@@ -1140,6 +1231,17 @@ $('camDrop').onclick = () => {
 }
 cams.show.onchange = () => stage.showCameraMarkers(cams.show.checked)
 stage.onViewClick = (x, y) => {
+  if (spotPick) {   // 🎯 where the camera move should end up
+    const r = ui.viewport.getBoundingClientRect()
+    const u = (x - r.left) / r.width, v = (y - r.top) / r.height
+    let m = document.getElementById('spotMark')
+    if (!m) { m = document.createElement('div'); m.id = 'spotMark'; m.className = 'spot-mark'; ui.viewport.append(m) }
+    m.style.left = `${u * 100}%`; m.style.top = `${v * 100}%`; m.hidden = false
+    window.setTimeout(() => { m!.hidden = true }, 6000)
+    ui.viewport.classList.remove('picking')
+    const f = spotPick; spotPick = null; f({ u, v })
+    return true
+  }
   if (dropping) {
     const p = stage.floorAt(x, y)
     if (!p) { note('Click on the floor to drop the camera', 'err'); return true }
@@ -1265,13 +1367,13 @@ const customOk = (q: string) => q.toLowerCase().split(/\s*(?:\bthen\b|>|->|→)\
   part.split(/\s*(?:\+|,|&|\band\b)\s*/).every(bit => !bit.trim() || PRIMS.includes(bit.trim().replace(/\s+/g, ' '))))
 const cbgSearch = $<HTMLInputElement>('cbgMoveSearch'), cbgList = $('cbgMoveList')
 fetch('/api/bg/motions').then(r => r.json()).then(c => {
-  cbgMoves = (c.groups as any[]).flatMap(g => g.moves.map((m: any) => ({ id: m.id, label: m.label, also: m.also, group: g.name })))
+  cbgMoves = (c.groups as any[]).flatMap(g => g.moves.map((m: any) => ({ id: m.id, label: m.label, also: m.also, group: g.name, preview: m.preview })))
   if (camMoveOpen) renderCams()
 }).catch(() => {})
 function cbgPicked(id: string, label: string) {
   cbgMove = id; cbgMoveLabel = label; prefs.cbgMove = id; prefs.cbgMoveLabel = label; savePrefs()
   $('cbgMovePicked').innerHTML = `Camera motion: <b>${label.replace(/[<&]/g, '')}</b>`
-  cbgSearch.value = ''; cbgList.hidden = true; cbgSearch.blur()
+  cbgSearch.value = ''; cbgList.hidden = true; cbgPreview(null); cbgSearch.blur()
 }
 function cbgRender() {
   const q = cbgSearch.value.trim().toLowerCase()
@@ -1282,13 +1384,22 @@ function cbgRender() {
   let html = '', grp = ''
   rows.forEach((m, i) => {
     if (m.group !== grp) { grp = m.group; html += `<div class="grp">${grp}</div>` }
-    html += `<div class="opt${i === cbgAct ? ' act' : ''}" data-i="${i}" role="option">${m.label.replace(/[<&]/g, '')}${m.id === cbgMove ? '<small>✓ picked</small>' : ''}</div>`
+    html += `<div class="opt${i === cbgAct ? ' act' : ''}" data-i="${i}" role="option"${(m as any).preview ? ` data-prev="${(m as any).preview}"` : ''}>${m.label.replace(/[<&]/g, '')}${m.id === cbgMove ? '<small>✓ picked</small>' : ''}</div>`
   })
   cbgList.innerHTML = html || `<div class="empty">No motion called that. Try words like zoom in, pan left, tilt up, truck right, pedestal up, roll cw, rotate cw, joined with "then" or "+".</div>`
   cbgList.hidden = false
   ;(cbgList as any)._rows = rows
   cbgList.querySelector('.act')?.scrollIntoView({ block: 'nearest' })
+  cbgPreview(cbgList.querySelector<HTMLElement>('.act'))
 }
+// CamTrol's own preview clip of the motion you're on (played from their project page)
+function cbgPreview(o: HTMLElement | null) {
+  const pv = $<HTMLVideoElement>('cbgPreview'), src = o?.dataset.prev
+  if (!src || cbgList.hidden) { pv.hidden = true; pv.removeAttribute('src'); return }
+  if (pv.getAttribute('src') !== src) { pv.src = src; pv.play().catch(() => {}) }
+  pv.hidden = false
+}
+cbgList.addEventListener('mouseover', (e) => cbgPreview((e.target as HTMLElement).closest<HTMLElement>('.opt')))
 cbgSearch.addEventListener('focus', cbgRender)
 cbgSearch.addEventListener('input', () => { cbgAct = 0; cbgRender() })
 cbgSearch.addEventListener('keydown', (e) => {
@@ -1302,24 +1413,27 @@ cbgList.addEventListener('mousedown', (e) => {
   const o = (e.target as HTMLElement).closest<HTMLElement>('.opt'); if (!o) return
   const m = ((cbgList as any)._rows as CamMove[])[Number(o.dataset.i)]; e.preventDefault(); cbgPicked(m.id, m.label)
 })
-cbgSearch.addEventListener('blur', () => window.setTimeout(() => { cbgList.hidden = true }, 150))
+cbgSearch.addEventListener('blur', () => window.setTimeout(() => { cbgList.hidden = true; cbgPreview(null) }, 150))
 $('cbgMovePicked').innerHTML = `Camera motion: <b>${cbgMoveLabel.replace(/[<&]/g, '')}</b>`
 async function cbgStart(path: string, body: Record<string, unknown>) {
   const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json()).catch(e => ({ error: String(e) }))
-  if (r.error) { note(r.error, 'err'); cbgToSeq = null; return }
-  cbgMine = true; cbgPoll()
+  if (r.error) { note(r.error, 'err'); cbgToSeq = null; return false }
+  cbgMine = true; cbgPoll(); return true
 }
 $('cbgImage').onclick = () => cbgStart('/api/bg/image', { prompt: $<HTMLTextAreaElement>('cbgPrompt').value })
 $('cbgPano').onclick = () => {
   if (!ui.bgImage.value) return note('Pick or make a picture first (step ①)', 'err')
   cbgStart('/api/bg/pano', { name: ui.bgImage.value, prompt: $<HTMLTextAreaElement>('cbgPrompt').value })
 }
-$('cbgGo').onclick = () => {
-  stage.backdrop.depth = false; stage.setDepth(null)
-  const cap = stage.captureBackdropView(1280)
-  if (!cap) return note('Put the backdrop in view first (not Ortho or Flat), framed the way you want the shot', 'err')
-  cbgStart('/api/bg/move', { image: cap.image.split(',')[1], move: cbgMove, prompt: $<HTMLTextAreaElement>('cbgPrompt').value,
-    scale: $<HTMLSelectElement>('cbgScale').value, seconds: $<HTMLSelectElement>('cbgSeconds').value, engine: $<HTMLSelectElement>('cbgEngine').value })
+const cbgOpts = () => ({ scale: $<HTMLSelectElement>('cbgScale').value, seconds: $<HTMLSelectElement>('cbgSeconds').value, engine: $<HTMLSelectElement>('cbgEngine').value })
+$('cbgGo').onclick = () => startCameraMove({ move: cbgMove }, { ...cbgOpts(), label: cbgMoveLabel })
+$('cbgSpot').onclick = async () => {
+  const at = await pickSpot(); if (!at) return
+  startCameraMove({ target: [at.u, at.v] }, { ...cbgOpts(), label: 'a move to the spot you clicked' })
+}
+$('cbgFly').onclick = async () => {
+  const path = await flyCamera(); if (!path) return
+  startCameraMove({ path }, { ...cbgOpts(), label: 'your flown path' })
 }
 let cbgTimer = 0, cbgSeen = '', cbgMine = false, cbgToSeq: number | null = null   // a 🎥 camera's move: put the clip on the sequencer here   // only apply results of jobs started from this page
 async function cbgClips() {

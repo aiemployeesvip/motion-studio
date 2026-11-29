@@ -128,9 +128,10 @@ def cmd_move(a):
             return cmd_move_fast(a)
         return cmd_move_wan(a)
     finally:
-        if os.path.basename(a.view).startswith('.view-'):   # the studio's temporary copy of the framed shot
-            try: os.remove(a.view)
-            except OSError: pass
+        for f in (a.view, a.path_file):   # the studio's temporary copies of the framed shot and the flown path
+            if f and os.path.basename(f).startswith('.view-'):
+                try: os.remove(f)
+                except OSError: pass
 
 
 def cmd_move_wan(a):
@@ -178,13 +179,23 @@ def cmd_move_fast(a):
     FW, FH = 1280, 720
     fps, every, passes = 24, 4, 2                         # keyframe every 4th frame, Nano fills 3 between each (2 passes)
     frames = int(round(a.seconds * fps / every)) * every + 1
-    view = ImageOps.fit(Image.open(a.view).convert('RGB'), (FW, FH), Image.LANCZOS)
+    src = Image.open(a.view).convert('RGB')
+    view = ImageOps.fit(src, (FW, FH), Image.LANCZOS)
+    where = []
+    if a.target:   # the spot clicked on the stage, moved into the centre-cropped 16:9 shot
+        u, v = (float(x) for x in a.target.split(','))
+        w, h = src.size; R = FW / FH
+        if w / h > R: cw = h * R; u = (u * w - (w - cw) / 2) / cw
+        else: ch = w / R; v = (v * h - (h - ch) / 2) / ch
+        where = ['--target', f'{min(1, max(0, u)):.4f},{min(1, max(0, v)):.4f}']
+    elif a.path_file:
+        where = ['--path-file', a.path_file]
     step(1, n, 'Sharpening the shot (RealESRGAN x2 + a light Z-Image Turbo detail pass)')
     up = zimage('sharp detailed photo, crisp textures, same scene', FW, FH, seed=3, image=esrgan_x2(view), denoise=0.25)
     shot = os.path.join(tmp, 'shot.png'); up.resize((FW, FH), Image.LANCZOS).save(shot)
     work = os.path.join(tmp, 'work')
     step(2, n, 'Measuring the room in 3D and moving the camera to its last spot (Depth Pro 2)')
-    sh([PY, os.path.join(AI, 'camtrol_path.py'), 'end', shot, work, '--move', a.move, '--scale', str(a.scale)])
+    sh([PY, os.path.join(AI, 'camtrol_path.py'), 'end', shot, work, '--move', a.move, '--scale', str(a.scale), *where])
     step(3, n, 'Painting what the camera discovers in its last view (Z-Image Turbo)')
     end = os.path.join(work, 'end.png')
     sh([PY, os.path.join(AI, 'zimage_inpaint.py'), os.path.join(work, 'end_raw.png'), os.path.join(work, 'end_mask.png'), end,
@@ -208,5 +219,6 @@ p = sub.add_parser('image'); p.add_argument('out'); p.add_argument('--prompt', r
 p = sub.add_parser('pano'); p.add_argument('image'); p.add_argument('out'); p.add_argument('--room', default=''); p.add_argument('--hfov', type=float, default=70); p.add_argument('--prompt', default='')
 p = sub.add_parser('move'); p.add_argument('view'); p.add_argument('out'); p.add_argument('--move', default='pan_left'); p.add_argument('--prompt', default='')
 p.add_argument('--engine', default='fast', choices=['fast', 'wan']); p.add_argument('--scale', type=float, default=1.0); p.add_argument('--seconds', type=float, default=4.0)
+p.add_argument('--target', default='', help='U,V: fly toward this spot of the framed view (0..1)'); p.add_argument('--path-file', default='', help='a flown camera path (JSON)')
 a = ap.parse_args()
 {'image': cmd_image, 'pano': cmd_pano, 'move': cmd_move}[a.cmd](a)

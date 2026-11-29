@@ -2,7 +2,9 @@
 
   moves                                  print the motion list (camtrol_moves.json) as JSON
   parse  "zoom in then pan left"         a move from words: ' then ' / ' > ' = one after another, '+' / ' and ' / ',' = together
-  end    SHOT.png OUTDIR --move M        render the camera's LAST view from the shot's point cloud:
+  end    SHOT.png OUTDIR --move M        render the camera's LAST view from the shot's point cloud
+         [--target U,V]                  ...or fly toward the spot you clicked (0..1 across / down the shot)
+         [--path-file FILE]              ...or follow a recorded path ({"path": {t, px, py, pz, yaw, pitch, roll}}):
                                          OUTDIR/end_raw.png + end_mask.png (white = holes and stretched spots to paint)
   keys   SHOT.png END.png OUTDIR --move M --frames 97 --every 4
                                          keyframes k000.png... from BOTH point clouds (the shot's and the finished last
@@ -44,14 +46,15 @@ def all_moves():
 
 
 def parse(spec):
-    """A catalog id, a primitive, or words like 'zoom in then pan left + tilt up'. Returns segments or raises ValueError."""
+    """A catalog id, a primitive, or words like 'zoom in then pan left + tilt up'.
+    Returns segments (a list) or {'path': {...}} (a CamTrol clip's measured motion), or raises ValueError."""
+    if isinstance(spec, dict):
+        return spec
     spec = str(spec).strip()
     moves = all_moves()
-    if spec in moves:
-        return moves[spec]['segments']
-    for m in moves.values():
-        if m['label'].lower() == spec.lower():
-            return m['segments']
+    pick = moves.get(spec) or next((m for m in moves.values() if m['label'].lower() == spec.lower()), None)
+    if pick:
+        return {'path': pick['path']} if 'path' in pick else pick['segments']
     segs = []
     for part in re.split(r'\s*(?:\bthen\b|>|->|→)\s*', spec.lower()):
         seg = []
@@ -75,14 +78,28 @@ def ease(t):
 
 
 def pose(segs, t, scale, med):
-    """Camera (position, 3x3 rotation whose columns are the camera's right/up/back axes) at time t in 0..1."""
+    """Camera (position, 3x3 rotation whose columns are the camera's right/up/back axes) at time t in 0..1.
+    segs: named segments, or {'path': {t: [...], dolly/x/y/yaw/pitch/roll/orbit: [...]}} sampled over time
+    (optionally px/py/pz: the camera's position itself, in units of the scene's median depth)."""
     v = dict.fromkeys(SIZE, 0.0)
-    T = ease(t) * len(segs)
-    for i, seg in enumerate(segs):
-        f = min(1.0, max(0.0, T - i))
-        for p in seg:
-            k, sgn = PRIM[p]
-            v[k] += sgn * SIZE[k] * scale * f
+    explicit = None
+    if isinstance(segs, dict):
+        p = segs['path']; tt = p['t']
+        g = lambda k: float(np.interp(t, tt, p[k])) if k in p else 0.0
+        if all(k in p for k in ('px', 'py', 'pz')):          # a clicked spot or a flown path: positions as given
+            explicit = np.array([g('px'), g('py'), g('pz')]) * med
+            for k in ('yaw', 'pitch', 'roll'):
+                v[k] = g(k)
+        else:
+            for k in SIZE:
+                v[k] = g(k) * scale
+    else:
+        T = ease(t) * len(segs)
+        for i, seg in enumerate(segs):
+            f = min(1.0, max(0.0, T - i))
+            for p in seg:
+                k, sgn = PRIM[p]
+                v[k] += sgn * SIZE[k] * scale * f
     r = math.radians
     def Ry(a): c, s = math.cos(a), math.sin(a); return np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
     def Rx(a): c, s = math.cos(a), math.sin(a); return np.array([[1, 0, 0], [0, c, -s], [0, s, c]])
@@ -92,7 +109,22 @@ def pose(segs, t, scale, med):
     pos = pivot + Ry(orb) @ np.array([0.0, 0.0, med])          # orbit: circle the middle of the scene, facing it
     R = Ry(orb + r(v['yaw'])) @ Rx(r(v['pitch'])) @ Rz(r(v['roll']))
     pos = pos + R @ np.array([v['x'] * med, 0.0, -v['dolly'] * med]) + np.array([0.0, v['y'] * med, 0.0])
-    return pos, R
+    return (explicit if explicit is not None else pos), R
+
+
+def toward(D, th, tv, u, v, amount):
+    """A path that flies toward the clicked spot (u, v in 0..1) and turns to face it, stopping short of it."""
+    import cv2
+    H, W = D.shape
+    x0, y0 = min(W - 1, max(0, int(u * W))), min(H - 1, max(0, int(v * H)))
+    d = float(np.median(D[max(0, y0 - 3):y0 + 4, max(0, x0 - 3):x0 + 4]))
+    P = np.array([(2 * u - 1) * th * d, (1 - 2 * v) * tv * d, -d])
+    f = min(0.8, 0.5 * amount)                                   # Scale II = halfway there
+    end = P * f; look = P - end
+    yaw = math.degrees(math.atan2(-look[0], -look[2])); pitch = math.degrees(math.atan2(look[1], math.hypot(look[0], look[2])))
+    med = float(np.median(D)); T = [i / 8 for i in range(9)]; e = [ease(t) for t in T]
+    return {'path': {'t': T, 'px': [round(end[0] * k / med, 5) for k in e], 'py': [round(end[1] * k / med, 5) for k in e],
+                     'pz': [round(end[2] * k / med, 5) for k in e], 'yaw': [round(yaw * k, 3) for k in e], 'pitch': [round(pitch * k, 3) for k in e]}}
 
 
 # ---------- depth + point cloud ----------
@@ -192,7 +224,15 @@ def cmd_end(a):
     img = load(a.shot); H, W = img.shape[:2]; os.makedirs(a.outdir, exist_ok=True)
     D, meta = depth(a.shot, os.path.join(a.outdir, 'shot_depth'), min(W, 1024))
     th, tv = lens(meta); med = float(np.median(D))
-    segs = parse(a.move)
+    if a.target:
+        u, v = (float(x) for x in a.target.split(','))
+        segs = toward(D, th, tv, u, v, a.scale)
+    elif a.path_file:
+        segs = json.load(open(a.path_file))
+        if 'path' not in segs or 't' not in segs['path']:
+            raise SystemExit(json.dumps({'ok': False, 'error': 'the recorded path is empty'}))
+    else:
+        segs = parse(a.move)
     pos, R = pose(segs, 1.0, a.scale, med)
     rgb, hit, _, st = Cloud(img, D, th, tv).render(pos, R, th, tv, H, W)
     st = cv2.morphologyEx(st.astype(np.uint8), cv2.MORPH_OPEN, np.ones((7, 7), np.uint8)) > 0   # only big stretched patches, not noisy depth
@@ -202,7 +242,7 @@ def cmd_end(a):
     save(os.path.join(a.outdir, 'end_raw.png'), rgb); save(os.path.join(a.outdir, 'end_mask.png'), mask)
     json.dump({'med': med, 'hfov': meta['hfov'], 'vfov': meta['vfov'], 'segments': segs, 'scale': a.scale},
               open(os.path.join(a.outdir, 'path.json'), 'w'))
-    print(json.dumps({'ok': True, 'holes': round(float((mask > 0).mean()), 3), 'segments': segs}))
+    print(json.dumps({'ok': True, 'holes': round(float((mask > 0).mean()), 3), 'kind': 'path' if isinstance(segs, dict) else 'segments'}))
 
 
 def cmd_keys(a):
@@ -255,7 +295,8 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser(); sub = ap.add_subparsers(dest='cmd', required=True)
     sub.add_parser('moves')
     p = sub.add_parser('parse'); p.add_argument('spec')
-    p = sub.add_parser('end'); p.add_argument('shot'); p.add_argument('outdir'); p.add_argument('--move', required=True); p.add_argument('--scale', type=float, default=1.0)
+    p = sub.add_parser('end'); p.add_argument('shot'); p.add_argument('outdir'); p.add_argument('--move', default=''); p.add_argument('--scale', type=float, default=1.0)
+    p.add_argument('--target', default=''); p.add_argument('--path-file', default='')
     p = sub.add_parser('keys'); p.add_argument('shot'); p.add_argument('end'); p.add_argument('outdir'); p.add_argument('--work', required=True)
     p.add_argument('--frames', type=int, default=97); p.add_argument('--every', type=int, default=4)
     a = ap.parse_args()

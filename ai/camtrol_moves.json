@@ -1,43 +1,4912 @@
 {
-  "about": "Every camera motion on the CamTrol project page (lifedecoder.github.io/CamTrol), plus a few common extras. A move is a list of segments played one after another; the parts inside a segment happen together. Primitive names: zoom_in/out (dolly forward/back), pan_left/right (turn), tilt_up/down, truck_left/right (slide sideways), pedestal_up/down (rise/sink), roll_cw/acw, rotate_cw/acw (orbit around the middle of the scene).",
-  "scales": [
-    {"id": "1", "label": "Scale I (small)", "k": 0.5},
-    {"id": "2", "label": "Scale II (medium)", "k": 1.0},
-    {"id": "3", "label": "Scale III (large)", "k": 1.6}
-  ],
-  "groups": [
-    {"name": "Basic camera trajectories", "moves": [
-      {"id": "zoom_in", "label": "Zoom In", "segments": [["zoom_in"]], "also": "push in dolly in forward closer"},
-      {"id": "zoom_out", "label": "Zoom Out", "segments": [["zoom_out"]], "also": "pull out dolly out back away"},
-      {"id": "pan_left", "label": "Pan Left", "segments": [["pan_left"]], "also": "turn left yaw"},
-      {"id": "pan_right", "label": "Pan Right", "segments": [["pan_right"]], "also": "turn right yaw"},
-      {"id": "tilt_up", "label": "Tilt Up", "segments": [["tilt_up"]], "also": "look up pitch"},
-      {"id": "tilt_down", "label": "Tilt Down", "segments": [["tilt_down"]], "also": "look down pitch"},
-      {"id": "truck_left", "label": "Truck Left", "segments": [["truck_left"]], "also": "slide left track left strafe"},
-      {"id": "truck_right", "label": "Truck Right", "segments": [["truck_right"]], "also": "slide right track right strafe"},
-      {"id": "pedestal_up", "label": "Pedestal Up", "segments": [["pedestal_up"]], "also": "rise boom up crane up elevate"},
-      {"id": "pedestal_down", "label": "Pedestal Down", "segments": [["pedestal_down"]], "also": "sink boom down crane down lower"},
-      {"id": "roll_cw", "label": "Roll CW", "segments": [["roll_cw"]], "also": "roll clockwise dutch"},
-      {"id": "roll_acw", "label": "Roll ACW", "segments": [["roll_acw"]], "also": "roll anticlockwise counterclockwise dutch"}
-    ]},
-    {"name": "Hybrid trajectories", "moves": [
-      {"id": "zoom_in_then_pedestal_up", "label": "Zoom In first, then Pedestal Up", "segments": [["zoom_in"], ["pedestal_up"]]},
-      {"id": "camtrol_five_way", "label": "Zoom Out + Pedestal Up + Truck Left + Tilt Down + Pan Right", "segments": [["zoom_out", "pedestal_up", "truck_left", "tilt_down", "pan_right"]]},
-      {"id": "zoom_in_tilt_up", "label": "Zoom In + Tilt Up", "segments": [["zoom_in", "tilt_up"]], "also": "reveal"},
-      {"id": "crane_up_tilt_down", "label": "Pedestal Up + Tilt Down", "segments": [["pedestal_up", "tilt_down"]], "also": "crane shot overhead"},
-      {"id": "zoom_in_pan_left", "label": "Zoom In + Pan Left", "segments": [["zoom_in", "pan_left"]]},
-      {"id": "zoom_in_pan_right", "label": "Zoom In + Pan Right", "segments": [["zoom_in", "pan_right"]]},
-      {"id": "truck_left_pan_right", "label": "Truck Left + Pan Right", "segments": [["truck_left", "pan_right"]], "also": "parallax arc"},
-      {"id": "truck_right_pan_left", "label": "Truck Right + Pan Left", "segments": [["truck_right", "pan_left"]], "also": "parallax arc"}
-    ]},
-    {"name": "Complex trajectories", "moves": [
-      {"id": "complex_1", "label": "Complex Trajectory I", "segments": [["zoom_in", "pan_left"], ["truck_right", "tilt_up"]], "also": "zoom in turning left, then slide right looking up"},
-      {"id": "complex_2", "label": "Complex Trajectory II", "segments": [["rotate_cw", "pedestal_up"]], "also": "rising orbit spiral"},
-      {"id": "complex_3", "label": "Complex Trajectory III", "segments": [["truck_left"], ["zoom_in", "roll_cw"], ["pan_right"]], "also": "slide, push in with a roll, turn"}
-    ]},
-    {"name": "3D rotation", "moves": [
-      {"id": "rotate_cw", "label": "Rotate Clockwise", "segments": [["rotate_cw"]], "also": "orbit arc around 360 turntable"},
-      {"id": "rotate_acw", "label": "Rotate Anticlockwise", "segments": [["rotate_acw"]], "also": "orbit arc around counterclockwise turntable"}
-    ]}
-  ]
+ "about": "Every video on the CamTrol project page (lifedecoder.github.io/CamTrol, 118 clips: the page has 119 video elements, method.mp4 twice). Each \"path\" is the camera motion measured from that clip (optical flow: slide, zoom, roll over time, mapped to pan/tilt or truck/pedestal by the page caption; turntables become an orbit), at Scale II. \"segments\" moves are simple named moves: segments run one after another, the parts of a segment together.",
+ "scales": [
+  {
+   "id": "1",
+   "label": "Scale I (small)",
+   "k": 0.5
+  },
+  {
+   "id": "2",
+   "label": "Scale II (medium)",
+   "k": 1.0
+  },
+  {
+   "id": "3",
+   "label": "Scale III (large)",
+   "k": 1.6
+  }
+ ],
+ "groups": [
+  {
+   "name": "CamTrol showcase (top of the page)",
+   "moves": [
+    {
+     "id": "ct_background_1",
+     "label": "Showcase 1 \u00b7 zoom out + pan right + tilt up",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       1.7659,
+       4.0686,
+       5.2253,
+       3.7393,
+       1.442,
+       -0.6219,
+       -2.7831,
+       -5.5925
+      ],
+      "pitch": [
+       0.0,
+       0.7872,
+       3.7525,
+       8.3428,
+       14.7558,
+       20.9518,
+       26.5114,
+       30.7729,
+       33.6649
+      ],
+      "roll": [
+       0.0,
+       1.59,
+       6.39,
+       4.77,
+       0.16,
+       -3.32,
+       -3.45,
+       -2.42,
+       -2.86
+      ],
+      "dolly": [
+       0.0,
+       -0.0096,
+       -0.0845,
+       -0.1517,
+       -0.1703,
+       -0.1903,
+       -0.1832,
+       -0.1943,
+       -0.2034
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/background/1.mp4",
+     "also": "zoom out + pan right + tilt up"
+    },
+    {
+     "id": "ct_background_2",
+     "label": "Showcase 2 \u00b7 pan left",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       2.4926,
+       8.2456,
+       13.8302,
+       18.5792,
+       23.8187,
+       28.0271,
+       31.6776,
+       34.5268
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/background/2.mp4",
+     "also": "pan left"
+    },
+    {
+     "id": "ct_background_3",
+     "label": "Showcase 3 \u00b7 zoom in",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       0.0152,
+       0.0899,
+       0.1382,
+       0.1931,
+       0.2468,
+       0.2922,
+       0.3321,
+       0.376
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/background/3.mp4",
+     "also": "zoom in"
+    },
+    {
+     "id": "ct_background_4",
+     "label": "Showcase 4 \u00b7 almost still",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/background/4.mp4",
+     "also": "almost still"
+    },
+    {
+     "id": "ct_background_5",
+     "label": "Showcase 5 \u00b7 pan left",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       3.0141,
+       8.1678,
+       13.9673,
+       14.9536,
+       14.6197,
+       14.2846,
+       13.9736,
+       13.7241
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/background/5.mp4",
+     "also": "pan left"
+    },
+    {
+     "id": "ct_background_6",
+     "label": "Showcase 6 \u00b7 pan right",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       -2.8095,
+       -8.9764,
+       -14.8486,
+       -20.7727,
+       -26.1394,
+       -30.9484,
+       -35.3405,
+       -39.1279
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/background/6.mp4",
+     "also": "pan right"
+    },
+    {
+     "id": "ct_background_7",
+     "label": "Showcase 7 \u00b7 zoom out + pan left",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       0.3308,
+       1.1576,
+       1.8783,
+       2.3936,
+       3.1328,
+       3.7525,
+       3.8974,
+       4.3384
+      ],
+      "dolly": [
+       0.0,
+       -0.0191,
+       -0.0378,
+       -0.0436,
+       -0.0591,
+       -0.0651,
+       -0.0718,
+       -0.082,
+       -0.0874
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/background/7.mp4",
+     "also": "zoom out + pan left"
+    },
+    {
+     "id": "ct_background_8",
+     "label": "Showcase 8 \u00b7 zoom in + pan right",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       0.4102,
+       1.3626,
+       1.7659,
+       0.0662,
+       -3.5021,
+       -7.7266,
+       -12.6517,
+       -17.165
+      ],
+      "dolly": [
+       0.0,
+       0.0219,
+       0.073,
+       0.1303,
+       0.189,
+       0.2365,
+       0.2733,
+       0.3082,
+       0.3416
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/background/8.mp4",
+     "also": "zoom in + pan right"
+    },
+    {
+     "id": "ct_background_9",
+     "label": "Showcase 9 \u00b7 zoom in + pan right + roll CW",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       -0.2514,
+       -0.6351,
+       -1.1576,
+       -1.8716,
+       -2.354,
+       -2.9745,
+       -3.6932,
+       -4.266
+      ],
+      "roll": [
+       0.0,
+       -0.68,
+       -1.66,
+       -2.48,
+       -3.77,
+       -4.46,
+       -5.43,
+       -6.97,
+       -8.05
+      ],
+      "dolly": [
+       0.0,
+       0.0033,
+       0.0064,
+       0.0185,
+       0.0273,
+       0.0367,
+       0.0475,
+       0.0609,
+       0.0776
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/background/9.mp4",
+     "also": "zoom in + pan right + roll CW"
+    },
+    {
+     "id": "ct_background_10",
+     "label": "Showcase 10 \u00b7 zoom in + pan right + tilt up",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       0.1257,
+       -0.0529,
+       -0.4036,
+       -0.7079,
+       -1.2568,
+       -2.2549,
+       -4.9759,
+       -7.1802
+      ],
+      "pitch": [
+       0.0,
+       0.1191,
+       0.5623,
+       1.1113,
+       2.7369,
+       3.6602,
+       4.6606,
+       5.9854,
+       6.9912
+      ],
+      "roll": [
+       0.0,
+       -0.99,
+       -1.41,
+       -1.52,
+       -1.73,
+       -2.65,
+       -4.74,
+       -2.93,
+       -2.41
+      ],
+      "dolly": [
+       0.0,
+       0.0245,
+       0.0724,
+       0.1143,
+       0.1786,
+       0.1995,
+       0.2195,
+       0.2306,
+       0.2435
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/background/10.mp4",
+     "also": "zoom in + pan right + tilt up"
+    },
+    {
+     "id": "ct_background_11",
+     "label": "Showcase 11 \u00b7 tilt down",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "pitch": [
+       0.0,
+       -2.4266,
+       -6.0966,
+       -10.1921,
+       -13.5616,
+       -15.5264,
+       -16.3522,
+       -16.7777,
+       -17.6649
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/background/11.mp4",
+     "also": "tilt down"
+    },
+    {
+     "id": "ct_background_12",
+     "label": "Showcase 12 \u00b7 roll ACW",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "roll": [
+       0.0,
+       1.22,
+       3.69,
+       6.42,
+       8.78,
+       11.01,
+       13.62,
+       16.19,
+       18.88
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/background/12.mp4",
+     "also": "roll ACW"
+    },
+    {
+     "id": "ct_background_13",
+     "label": "Showcase 13 \u00b7 zoom in + tilt down + roll ACW",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "pitch": [
+       0.0,
+       0.0265,
+       -3.9632,
+       -9.7108,
+       -13.7428,
+       -15.7902,
+       -19.5837,
+       -22.3236,
+       -23.5746
+      ],
+      "roll": [
+       0.0,
+       0.04,
+       -0.12,
+       4.52,
+       7.29,
+       8.04,
+       7.2,
+       8.68,
+       9.62
+      ],
+      "dolly": [
+       0.0,
+       0.0019,
+       0.0065,
+       0.0203,
+       0.015,
+       0.0087,
+       0.0316,
+       0.0958,
+       0.118
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/background/13.mp4",
+     "also": "zoom in + tilt down + roll ACW"
+    },
+    {
+     "id": "ct_background_14",
+     "label": "Showcase 14 \u00b7 zoom in + roll ACW",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "pitch": [
+       0.0,
+       1.4684,
+       0.0265,
+       -0.2911,
+       0.9658,
+       1.1576,
+       4.608,
+       1.1642,
+       0.6086
+      ],
+      "roll": [
+       0.0,
+       1.06,
+       12.09,
+       15.45,
+       18.14,
+       22.59,
+       28.13,
+       31.78,
+       31.77
+      ],
+      "dolly": [
+       0.0,
+       0.001,
+       0.0508,
+       0.064,
+       0.1028,
+       0.0859,
+       0.0837,
+       0.1034,
+       0.1333
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/background/14.mp4",
+     "also": "zoom in + roll ACW"
+    },
+    {
+     "id": "ct_background_15",
+     "label": "Showcase 15 \u00b7 pan left + roll CW",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       2.1756,
+       5.7104,
+       8.5629,
+       10.8955,
+       13.0228,
+       14.6197,
+       16.0288,
+       16.7534
+      ],
+      "roll": [
+       0.0,
+       -1.93,
+       -3.9,
+       -4.3,
+       -4.57,
+       -4.49,
+       -5.23,
+       -6.24,
+       -6.66
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/background/15.mp4",
+     "also": "pan left + roll CW"
+    },
+    {
+     "id": "ct_background_16",
+     "label": "Showcase 16 \u00b7 pan right",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       -3.2516,
+       -7.9927,
+       -12.6769,
+       -16.4374,
+       -19.5073,
+       -22.216,
+       -24.0784,
+       -25.8722
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/background/16.mp4",
+     "also": "pan right"
+    },
+    {
+     "id": "ct_background_17",
+     "label": "Showcase 17 \u00b7 roll CW",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "roll": [
+       0.0,
+       -1.68,
+       -4.93,
+       -8.02,
+       -11.07,
+       -14.13,
+       -17.19,
+       -19.66,
+       -23.01
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/background/17.mp4",
+     "also": "roll CW"
+    },
+    {
+     "id": "ct_background_18",
+     "label": "Showcase 18 \u00b7 zoom in + pan left + tilt up",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       3.3768,
+       9.4213,
+       12.7902,
+       16.7837,
+       16.7413,
+       15.3358,
+       13.8364,
+       11.7669
+      ],
+      "pitch": [
+       0.0,
+       -2.387,
+       -5.0875,
+       -4.3976,
+       -0.9526,
+       2.6907,
+       7.8824,
+       13.1483,
+       17.839
+      ],
+      "roll": [
+       0.0,
+       -1.19,
+       -4.49,
+       -3.53,
+       0.25,
+       0.84,
+       2.52,
+       2.53,
+       1.42
+      ],
+      "dolly": [
+       0.0,
+       0.0637,
+       0.2148,
+       0.2894,
+       0.3474,
+       0.3748,
+       0.3808,
+       0.4039,
+       0.429
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/background/18.mp4",
+     "also": "zoom in + pan left + tilt up"
+    }
+   ]
+  },
+  {
+   "name": "Method",
+   "moves": [
+    {
+     "id": "ct_method",
+     "label": "Method \u00b7 camera arcs around the subject",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "orbit": [
+       0.0,
+       3.125,
+       6.25,
+       9.375,
+       12.5,
+       15.625,
+       18.75,
+       21.875,
+       25.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/method.mp4",
+     "also": "corgi arc orbit rotate anticlockwise"
+    }
+   ]
+  },
+  {
+   "name": "Basic camera trajectories",
+   "moves": [
+    {
+     "id": "ct_basic_0",
+     "label": "Zoom Out",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       -0.0349,
+       -0.1042,
+       -0.1939,
+       -0.2997,
+       -0.3864,
+       -0.5063,
+       -0.6407,
+       -0.7238
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/basic/0.mp4",
+     "also": "zoom out"
+    },
+    {
+     "id": "ct_basic_2",
+     "label": "Pan Left",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       2.4992,
+       7.3234,
+       12.0899,
+       16.9473,
+       21.4062,
+       24.6657,
+       26.2513,
+       27.1017
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/basic/2.mp4",
+     "also": "pan left"
+    },
+    {
+     "id": "ct_basic_4",
+     "label": "Tilt Up",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "pitch": [
+       0.0,
+       1.5345,
+       4.654,
+       7.7201,
+       10.4867,
+       13.3426,
+       16.1326,
+       18.8818,
+       21.6924
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/basic/4.mp4",
+     "also": "tilt up"
+    },
+    {
+     "id": "ct_basic_6",
+     "label": "Truck Right",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "x": [
+       -0.0,
+       0.0334,
+       0.0964,
+       0.17,
+       0.2558,
+       0.35,
+       0.35,
+       0.35,
+       0.35
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/basic/6.mp4",
+     "also": "truck right"
+    },
+    {
+     "id": "ct_basic_8",
+     "label": "Roll CW",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "roll": [
+       0.0,
+       -2.6,
+       -7.58,
+       -10.83,
+       -13.61,
+       -17.76,
+       -21.91,
+       -25.7,
+       -27.52
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/basic/8.mp4",
+     "also": "roll CW"
+    },
+    {
+     "id": "ct_basic_1",
+     "label": "Zoom In",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       0.0274,
+       0.0897,
+       0.1419,
+       0.1911,
+       0.2387,
+       0.2888,
+       0.3244,
+       0.2457
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/basic/1.mp4",
+     "also": "zoom in"
+    },
+    {
+     "id": "ct_basic_3",
+     "label": "Pan Right",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       -2.2549,
+       -7.6811,
+       -12.9599,
+       -15.9493,
+       -18.9233,
+       -21.188,
+       -23.1005,
+       -25.3774
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/basic/3.mp4",
+     "also": "pan right"
+    },
+    {
+     "id": "ct_basic_5",
+     "label": "Tilt Down",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "pitch": [
+       0.0,
+       -2.486,
+       -8.7051,
+       -16.0655,
+       -22.8762,
+       -25.6952,
+       -27.556,
+       -27.264,
+       -27.53
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/basic/5.mp4",
+     "also": "tilt down"
+    },
+    {
+     "id": "ct_basic_7",
+     "label": "Pedestal Down",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "y": [
+       0.0,
+       -0.07,
+       -0.1389,
+       -0.194,
+       -0.2574,
+       -0.2956,
+       -0.35,
+       -0.35,
+       -0.35
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/basic/7.mp4",
+     "also": "pedestal down"
+    },
+    {
+     "id": "ct_basic_9",
+     "label": "Roll ACW",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "roll": [
+       0.0,
+       2.58,
+       8.76,
+       16.2,
+       23.43,
+       30.81,
+       37.81,
+       39.99,
+       41.03
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/basic/9.mp4",
+     "also": "roll ACW"
+    }
+   ]
+  },
+  {
+   "name": "Hybrid and complex trajectories",
+   "moves": [
+    {
+     "id": "ct_hybrid_1_1",
+     "label": "Hybrid: Zoom In first, then Pedestal Up \u00b7 scene 1",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "y": [
+       0.0,
+       -0.0036,
+       -0.0006,
+       0.0047,
+       0.0141,
+       0.0419,
+       0.0756,
+       0.121,
+       0.1602
+      ],
+      "dolly": [
+       0.0,
+       0.0443,
+       0.1272,
+       0.1754,
+       0.1999,
+       0.21,
+       0.2133,
+       0.2137,
+       0.2162
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/hybrid/1_1.mp4",
+     "also": "zoom in + pedestal up"
+    },
+    {
+     "id": "ct_hybrid_1_2",
+     "label": "Hybrid: Zoom In first, then Pedestal Up \u00b7 scene 2",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "y": [
+       0.0,
+       -0.0072,
+       -0.0158,
+       -0.0103,
+       0.0187,
+       0.0747,
+       0.1705,
+       0.2414,
+       0.2813
+      ],
+      "dolly": [
+       0.0,
+       0.0502,
+       0.184,
+       0.2876,
+       0.3762,
+       0.4398,
+       0.4704,
+       0.4822,
+       0.4959
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/hybrid/1_2.mp4",
+     "also": "zoom in + pedestal up"
+    },
+    {
+     "id": "ct_hybrid_1_3",
+     "label": "Hybrid: Zoom In first, then Pedestal Up \u00b7 scene 3",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "y": [
+       0.0,
+       -0.0031,
+       0.0016,
+       0.0178,
+       0.0335,
+       0.0482,
+       0.0791,
+       0.1782,
+       0.1956
+      ],
+      "dolly": [
+       0.0,
+       0.0507,
+       0.1495,
+       0.2482,
+       0.322,
+       0.3487,
+       0.3805,
+       0.4122,
+       0.4356
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/hybrid/1_3.mp4",
+     "also": "zoom in + pedestal up"
+    },
+    {
+     "id": "ct_hybrid_1_4",
+     "label": "Hybrid: Zoom In first, then Pedestal Up \u00b7 scene 4",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "y": [
+       0.0,
+       -0.0083,
+       -0.0189,
+       -0.0036,
+       0.0902,
+       0.196,
+       0.2969,
+       0.35,
+       0.35
+      ],
+      "dolly": [
+       0.0,
+       0.0271,
+       0.1195,
+       0.1896,
+       0.247,
+       0.2801,
+       0.3138,
+       0.3306,
+       0.2989
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/hybrid/1_4.mp4",
+     "also": "zoom in + pedestal up"
+    },
+    {
+     "id": "ct_hybrid_1_5",
+     "label": "Hybrid: Zoom In first, then Pedestal Up \u00b7 scene 5",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       0.0372,
+       0.1125,
+       0.1421,
+       0.1952,
+       0.247,
+       0.2957,
+       0.3304,
+       0.3607
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/hybrid/1_5.mp4",
+     "also": "zoom in"
+    },
+    {
+     "id": "ct_hybrid_2_1",
+     "label": "Hybrid: Zoom Out + Pedestal Up + Truck Left + Tilt Down + Pan Right \u00b7 scene 1",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       -0.051,
+       -0.1112,
+       -0.1744,
+       -0.2344,
+       -0.2942,
+       -0.3512,
+       -0.4047,
+       -0.4562
+      ],
+      "y": [
+       0.0,
+       0.0312,
+       0.0625,
+       0.0938,
+       0.125,
+       0.1562,
+       0.1875,
+       0.2188,
+       0.25
+      ],
+      "x": [
+       -0.0,
+       -0.0312,
+       -0.0625,
+       -0.0938,
+       -0.125,
+       -0.1562,
+       -0.1875,
+       -0.2188,
+       -0.25
+      ],
+      "pitch": [
+       -0.0,
+       -1.25,
+       -2.5,
+       -3.75,
+       -5.0,
+       -6.25,
+       -7.5,
+       -8.75,
+       -10.0
+      ],
+      "yaw": [
+       -0.0,
+       -1.5,
+       -3.0,
+       -4.5,
+       -6.0,
+       -7.5,
+       -9.0,
+       -10.5,
+       -12.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/hybrid/2_1.mp4",
+     "also": "zoom out + pan right + truck left + tilt down + pedestal up"
+    },
+    {
+     "id": "ct_hybrid_2_2",
+     "label": "Hybrid: Zoom Out + Pedestal Up + Truck Left + Tilt Down + Pan Right \u00b7 scene 2",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       -0.0271,
+       -0.1316,
+       -0.2522,
+       -0.3321,
+       -0.398,
+       -0.5138,
+       -0.6329,
+       -0.7218
+      ],
+      "y": [
+       0.0,
+       0.0312,
+       0.0625,
+       0.0938,
+       0.125,
+       0.1562,
+       0.1875,
+       0.2188,
+       0.25
+      ],
+      "x": [
+       -0.0,
+       -0.0312,
+       -0.0625,
+       -0.0938,
+       -0.125,
+       -0.1562,
+       -0.1875,
+       -0.2188,
+       -0.25
+      ],
+      "pitch": [
+       -0.0,
+       -1.25,
+       -2.5,
+       -3.75,
+       -5.0,
+       -6.25,
+       -7.5,
+       -8.75,
+       -10.0
+      ],
+      "yaw": [
+       -0.0,
+       -1.5,
+       -3.0,
+       -4.5,
+       -6.0,
+       -7.5,
+       -9.0,
+       -10.5,
+       -12.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/hybrid/2_2.mp4",
+     "also": "zoom out + pan right + truck left + tilt down + pedestal up"
+    },
+    {
+     "id": "ct_hybrid_2_3",
+     "label": "Hybrid: Zoom Out + Pedestal Up + Truck Left + Tilt Down + Pan Right \u00b7 scene 3",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       -0.0198,
+       -0.0552,
+       -0.0919,
+       -0.1259,
+       -0.1708,
+       -0.1998,
+       -0.212,
+       -0.2148
+      ],
+      "y": [
+       0.0,
+       0.0312,
+       0.0625,
+       0.0938,
+       0.125,
+       0.1562,
+       0.1875,
+       0.2188,
+       0.25
+      ],
+      "x": [
+       -0.0,
+       -0.0312,
+       -0.0625,
+       -0.0938,
+       -0.125,
+       -0.1562,
+       -0.1875,
+       -0.2188,
+       -0.25
+      ],
+      "pitch": [
+       -0.0,
+       -1.25,
+       -2.5,
+       -3.75,
+       -5.0,
+       -6.25,
+       -7.5,
+       -8.75,
+       -10.0
+      ],
+      "yaw": [
+       -0.0,
+       -1.5,
+       -3.0,
+       -4.5,
+       -6.0,
+       -7.5,
+       -9.0,
+       -10.5,
+       -12.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/hybrid/2_3.mp4",
+     "also": "zoom out + pan right + truck left + tilt down + pedestal up"
+    },
+    {
+     "id": "ct_hybrid_2_4",
+     "label": "Hybrid: Zoom Out + Pedestal Up + Truck Left + Tilt Down + Pan Right \u00b7 scene 4",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       -0.0346,
+       -0.1137,
+       -0.1805,
+       -0.2321,
+       -0.2767,
+       -0.3165,
+       -0.3643,
+       -0.399
+      ],
+      "y": [
+       0.0,
+       0.0312,
+       0.0625,
+       0.0938,
+       0.125,
+       0.1562,
+       0.1875,
+       0.2188,
+       0.25
+      ],
+      "x": [
+       -0.0,
+       -0.0312,
+       -0.0625,
+       -0.0938,
+       -0.125,
+       -0.1562,
+       -0.1875,
+       -0.2188,
+       -0.25
+      ],
+      "pitch": [
+       -0.0,
+       -1.25,
+       -2.5,
+       -3.75,
+       -5.0,
+       -6.25,
+       -7.5,
+       -8.75,
+       -10.0
+      ],
+      "yaw": [
+       -0.0,
+       -1.5,
+       -3.0,
+       -4.5,
+       -6.0,
+       -7.5,
+       -9.0,
+       -10.5,
+       -12.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/hybrid/2_4.mp4",
+     "also": "zoom out + pan right + truck left + tilt down + pedestal up"
+    },
+    {
+     "id": "ct_hybrid_2_5",
+     "label": "Hybrid: Zoom Out + Pedestal Up + Truck Left + Tilt Down + Pan Right \u00b7 scene 5",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       -0.0228,
+       -0.061,
+       -0.1044,
+       -0.1431,
+       -0.1498,
+       -0.1355,
+       -0.1334,
+       -0.1465
+      ],
+      "y": [
+       0.0,
+       0.0312,
+       0.0625,
+       0.0938,
+       0.125,
+       0.1562,
+       0.1875,
+       0.2188,
+       0.25
+      ],
+      "x": [
+       -0.0,
+       -0.0312,
+       -0.0625,
+       -0.0938,
+       -0.125,
+       -0.1562,
+       -0.1875,
+       -0.2188,
+       -0.25
+      ],
+      "pitch": [
+       -0.0,
+       -1.25,
+       -2.5,
+       -3.75,
+       -5.0,
+       -6.25,
+       -7.5,
+       -8.75,
+       -10.0
+      ],
+      "yaw": [
+       -0.0,
+       -1.5,
+       -3.0,
+       -4.5,
+       -6.0,
+       -7.5,
+       -9.0,
+       -10.5,
+       -12.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/hybrid/2_5.mp4",
+     "also": "zoom out + pan right + truck left + tilt down + pedestal up"
+    },
+    {
+     "id": "ct_hybrid_3_1",
+     "label": "Complex Trajectory I \u00b7 scene 1 \u00b7 zoom out + pan right + tilt up",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       0.655,
+       2.0567,
+       3.0735,
+       3.1856,
+       2.3011,
+       0.1919,
+       -2.1426,
+       -4.6145
+      ],
+      "pitch": [
+       0.0,
+       2.8161,
+       8.2974,
+       11.4622,
+       11.6273,
+       10.2626,
+       8.7568,
+       6.0312,
+       3.3175
+      ],
+      "dolly": [
+       0.0,
+       -0.0091,
+       0.0015,
+       -0.0216,
+       -0.0859,
+       -0.1811,
+       -0.271,
+       -0.3721,
+       -0.4817
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/hybrid/3_1.mp4",
+     "also": "zoom out + pan right + tilt up"
+    },
+    {
+     "id": "ct_hybrid_3_2",
+     "label": "Complex Trajectory I \u00b7 scene 2 \u00b7 zoom out + tilt up",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "pitch": [
+       0.0,
+       3.6207,
+       10.557,
+       13.6616,
+       13.8302,
+       12.0962,
+       9.3633,
+       7.3429,
+       6.0508
+      ],
+      "dolly": [
+       0.0,
+       -0.0056,
+       -0.0234,
+       -0.0652,
+       -0.1056,
+       -0.1692,
+       -0.2821,
+       -0.4041,
+       -0.5349
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/hybrid/3_2.mp4",
+     "also": "zoom out + tilt up"
+    },
+    {
+     "id": "ct_hybrid_3_3",
+     "label": "Complex Trajectory I \u00b7 scene 3 \u00b7 tilt down",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "pitch": [
+       0.0,
+       2.6247,
+       6.6325,
+       7.6941,
+       7.2127,
+       5.1925,
+       2.5389,
+       0.3903,
+       -2.6247
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/hybrid/3_3.mp4",
+     "also": "tilt down"
+    },
+    {
+     "id": "ct_hybrid_3_4",
+     "label": "Complex Trajectory I \u00b7 scene 4 \u00b7 zoom out + pan right + roll ACW",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       0.1191,
+       1.6535,
+       2.4992,
+       3.5812,
+       2.2879,
+       0.2183,
+       -1.1775,
+       -4.746
+      ],
+      "pitch": [
+       0.0,
+       1.1113,
+       4.3515,
+       7.9473,
+       8.4723,
+       7.8759,
+       5.8807,
+       4.1476,
+       1.0783
+      ],
+      "roll": [
+       0.0,
+       1.75,
+       3.26,
+       5.27,
+       6.91,
+       5.11,
+       5.74,
+       6.55,
+       8.54
+      ],
+      "dolly": [
+       0.0,
+       -0.0096,
+       -0.0309,
+       -0.0555,
+       -0.1408,
+       -0.2456,
+       -0.2963,
+       -0.3659,
+       -0.4841
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/hybrid/3_4.mp4",
+     "also": "zoom out + pan right + roll ACW"
+    },
+    {
+     "id": "ct_hybrid_4_1",
+     "label": "Complex Trajectory II \u00b7 scene 1 \u00b7 zoom in + pan left + roll CW",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       -0.8137,
+       -1.3825,
+       2.3143,
+       -10.6401,
+       -10.4483,
+       -3.1064,
+       7.0694,
+       18.0426
+      ],
+      "pitch": [
+       0.0,
+       -0.9857,
+       -2.5719,
+       -1.7659,
+       12.1278,
+       10.2178,
+       7.746,
+       2.0897,
+       -1.1973
+      ],
+      "roll": [
+       0.0,
+       -0.51,
+       -1.47,
+       -4.02,
+       -5.33,
+       -7.04,
+       -8.83,
+       -11.01,
+       -19.09
+      ],
+      "dolly": [
+       0.0,
+       0.0803,
+       0.1741,
+       0.334,
+       0.4845,
+       0.4135,
+       0.4061,
+       0.4765,
+       0.5604
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/hybrid/4_1.mp4",
+     "also": "zoom in + pan left + roll CW"
+    },
+    {
+     "id": "ct_hybrid_4_2",
+     "label": "Complex Trajectory II \u00b7 scene 2 \u00b7 zoom in + pan left + roll ACW",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       -1.0783,
+       -0.5028,
+       3.3505,
+       11.2014,
+       22.1138,
+       29.9205,
+       37.3571,
+       42.9298
+      ],
+      "roll": [
+       0.0,
+       -0.15,
+       -1.09,
+       -2.44,
+       -2.57,
+       0.62,
+       2.74,
+       3.38,
+       6.4
+      ],
+      "dolly": [
+       0.0,
+       0.0724,
+       0.2205,
+       0.3416,
+       0.4351,
+       0.5185,
+       0.5337,
+       0.55,
+       0.4856
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/hybrid/4_2.mp4",
+     "also": "zoom in + pan left + roll ACW"
+    },
+    {
+     "id": "ct_hybrid_4_3",
+     "label": "Complex Trajectory II \u00b7 scene 3 \u00b7 zoom in + pan left + tilt up + roll CW",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       -1.2238,
+       0.0463,
+       4.9627,
+       23.0277,
+       37.9542,
+       45,
+       45,
+       45
+      ],
+      "pitch": [
+       0.0,
+       -1.1973,
+       -2.5455,
+       -1.6535,
+       1.9576,
+       5.0612,
+       14.7806,
+       20.5758,
+       25.2855
+      ],
+      "roll": [
+       0.0,
+       -0.04,
+       -0.23,
+       0.76,
+       -2.6,
+       4.23,
+       -9.09,
+       -6.5,
+       -6.83
+      ],
+      "dolly": [
+       0.0,
+       0.0848,
+       0.2317,
+       0.3373,
+       0.4379,
+       0.4406,
+       0.3859,
+       0.3361,
+       0.3582
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/hybrid/4_3.mp4",
+     "also": "zoom in + pan left + tilt up + roll CW"
+    },
+    {
+     "id": "ct_hybrid_4_4",
+     "label": "Complex Trajectory II \u00b7 scene 4 \u00b7 zoom in + pan left",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       -1.032,
+       -1.4023,
+       1.7593,
+       7.5641,
+       13.0479,
+       17.5628,
+       19.8709,
+       20.4016
+      ],
+      "dolly": [
+       0.0,
+       0.0445,
+       0.1591,
+       0.2595,
+       0.337,
+       0.3936,
+       0.4284,
+       0.4539,
+       0.4616
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/hybrid/4_4.mp4",
+     "also": "zoom in + pan left"
+    },
+    {
+     "id": "ct_hybrid_5_1",
+     "label": "Complex Trajectory III \u00b7 scene 1 \u00b7 zoom in + pan right",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       0.2382,
+       -0.3573,
+       -1.3825,
+       -4.2726,
+       -7.1671,
+       -10.1345,
+       -12.6517,
+       -13.0604
+      ],
+      "dolly": [
+       0.0,
+       0.0149,
+       0.1083,
+       0.173,
+       0.2518,
+       0.2984,
+       0.3143,
+       0.3162,
+       0.3262
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/hybrid/5_1.mp4",
+     "also": "zoom in + pan right"
+    },
+    {
+     "id": "ct_hybrid_5_2",
+     "label": "Complex Trajectory III \u00b7 scene 2 \u00b7 zoom in + pan right",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       -0.4565,
+       2.5257,
+       2.2417,
+       0.9923,
+       -2.3143,
+       -7.8305,
+       -12.513,
+       -17.0018
+      ],
+      "dolly": [
+       0.0,
+       0.0406,
+       0.0985,
+       0.1336,
+       0.1481,
+       0.1465,
+       0.1733,
+       0.1724,
+       0.1707
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/hybrid/5_2.mp4",
+     "also": "zoom in + pan right"
+    },
+    {
+     "id": "ct_hybrid_5_3",
+     "label": "Complex Trajectory III \u00b7 scene 3 \u00b7 zoom in + pan right + tilt up",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       -0.3705,
+       -1.4552,
+       -4.654,
+       -8.8925,
+       -12.8468,
+       -15.9677,
+       -19.2954,
+       -23.2459
+      ],
+      "pitch": [
+       0.0,
+       -0.3109,
+       0.4499,
+       1.6403,
+       2.7435,
+       2.4398,
+       3.7261,
+       4.0422,
+       3.3175
+      ],
+      "dolly": [
+       0.0,
+       0.009,
+       0.0697,
+       0.1019,
+       0.1103,
+       0.1628,
+       0.2048,
+       0.2238,
+       0.2135
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/hybrid/5_3.mp4",
+     "also": "zoom in + pan right + tilt up"
+    },
+    {
+     "id": "ct_hybrid_5_4",
+     "label": "Complex Trajectory III \u00b7 scene 4 \u00b7 zoom in + pan right",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       0.5359,
+       3.9106,
+       5.2515,
+       3.9567,
+       -0.4366,
+       -6.0901,
+       -10.9274,
+       -15.5018
+      ],
+      "dolly": [
+       0.0,
+       0.0423,
+       0.0555,
+       0.0622,
+       0.0705,
+       0.1184,
+       0.1486,
+       0.2384,
+       0.2753
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/hybrid/5_4.mp4",
+     "also": "zoom in + pan right"
+    }
+   ]
+  },
+  {
+   "name": "3D rotation-like generation",
+   "moves": [
+    {
+     "id": "ct_rotate_1_1",
+     "label": "Rotate Anticlockwise \u00b7 object 1",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       0.0074,
+       0.0125,
+       0.0423,
+       0.068,
+       0.0773,
+       0.0904,
+       0.1129,
+       0.1399
+      ],
+      "orbit": [
+       0.0,
+       3.75,
+       7.5,
+       11.25,
+       15.0,
+       18.75,
+       22.5,
+       26.25,
+       30.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/rotate/1_1.mp4",
+     "also": "rotate anticlockwise + zoom in"
+    },
+    {
+     "id": "ct_rotate_1_2",
+     "label": "Rotate Anticlockwise \u00b7 object 2",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       -0.0063,
+       -0.02,
+       -0.0339,
+       -0.0491,
+       -0.0654,
+       -0.0814,
+       -0.0964,
+       -0.1206
+      ],
+      "orbit": [
+       0.0,
+       3.75,
+       7.5,
+       11.25,
+       15.0,
+       18.75,
+       22.5,
+       26.25,
+       30.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/rotate/1_2.mp4",
+     "also": "rotate anticlockwise + zoom out"
+    },
+    {
+     "id": "ct_rotate_1_3",
+     "label": "Rotate Anticlockwise \u00b7 object 3",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "orbit": [
+       0.0,
+       3.75,
+       7.5,
+       11.25,
+       15.0,
+       18.75,
+       22.5,
+       26.25,
+       30.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/rotate/1_3.mp4",
+     "also": "rotate anticlockwise"
+    },
+    {
+     "id": "ct_rotate_1_4",
+     "label": "Rotate Anticlockwise \u00b7 object 4",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "orbit": [
+       0.0,
+       3.75,
+       7.5,
+       11.25,
+       15.0,
+       18.75,
+       22.5,
+       26.25,
+       30.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/rotate/1_4.mp4",
+     "also": "rotate anticlockwise"
+    },
+    {
+     "id": "ct_rotate_1_5",
+     "label": "Rotate Anticlockwise \u00b7 object 5",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       0.0028,
+       0.009,
+       0.0285,
+       0.1035,
+       0.1457,
+       0.1691,
+       0.1701,
+       0.1636
+      ],
+      "orbit": [
+       0.0,
+       3.75,
+       7.5,
+       11.25,
+       15.0,
+       18.75,
+       22.5,
+       26.25,
+       30.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/rotate/1_5.mp4",
+     "also": "rotate anticlockwise + zoom in"
+    },
+    {
+     "id": "ct_rotate_1_6",
+     "label": "Rotate Anticlockwise \u00b7 object 6",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       -0.0085,
+       -0.0187,
+       -0.0355,
+       -0.0533,
+       -0.0716,
+       -0.0865,
+       -0.1013,
+       -0.1147
+      ],
+      "orbit": [
+       0.0,
+       3.75,
+       7.5,
+       11.25,
+       15.0,
+       18.75,
+       22.5,
+       26.25,
+       30.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/rotate/1_6.mp4",
+     "also": "rotate anticlockwise + zoom out"
+    },
+    {
+     "id": "ct_rotate_1_7",
+     "label": "Rotate Anticlockwise \u00b7 object 7",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       0.0011,
+       0.0017,
+       -0.0048,
+       -0.0126,
+       -0.0167,
+       -0.0273,
+       -0.0589,
+       -0.0695
+      ],
+      "orbit": [
+       0.0,
+       3.75,
+       7.5,
+       11.25,
+       15.0,
+       18.75,
+       22.5,
+       26.25,
+       30.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/rotate/1_7.mp4",
+     "also": "rotate anticlockwise + zoom out"
+    },
+    {
+     "id": "ct_rotate_1_8",
+     "label": "Rotate Anticlockwise \u00b7 object 8",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "orbit": [
+       0.0,
+       3.75,
+       7.5,
+       11.25,
+       15.0,
+       18.75,
+       22.5,
+       26.25,
+       30.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/rotate/1_8.mp4",
+     "also": "rotate anticlockwise"
+    },
+    {
+     "id": "ct_rotate_1_9",
+     "label": "Rotate Anticlockwise \u00b7 object 9",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "orbit": [
+       0.0,
+       3.75,
+       7.5,
+       11.25,
+       15.0,
+       18.75,
+       22.5,
+       26.25,
+       30.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/rotate/1_9.mp4",
+     "also": "rotate anticlockwise"
+    },
+    {
+     "id": "ct_rotate_1_10",
+     "label": "Rotate Anticlockwise \u00b7 object 10",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       -0.0081,
+       -0.02,
+       -0.0315,
+       -0.0433,
+       -0.0519,
+       -0.06,
+       -0.0669,
+       -0.0731
+      ],
+      "orbit": [
+       0.0,
+       3.75,
+       7.5,
+       11.25,
+       15.0,
+       18.75,
+       22.5,
+       26.25,
+       30.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/rotate/1_10.mp4",
+     "also": "rotate anticlockwise + zoom out"
+    },
+    {
+     "id": "ct_rotate_2_1",
+     "label": "Rotate Clockwise \u00b7 object 1",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       -0.0032,
+       -0.0106,
+       -0.0183,
+       -0.028,
+       -0.0397,
+       -0.0448,
+       -0.0652,
+       -0.099
+      ],
+      "orbit": [
+       -0.0,
+       -3.75,
+       -7.5,
+       -11.25,
+       -15.0,
+       -18.75,
+       -22.5,
+       -26.25,
+       -30.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/rotate/2_1.mp4",
+     "also": "rotate clockwise + zoom out"
+    },
+    {
+     "id": "ct_rotate_2_2",
+     "label": "Rotate Clockwise \u00b7 object 2",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       0.0109,
+       0.0268,
+       0.0381,
+       0.0467,
+       0.0815,
+       0.1029,
+       0.1017,
+       0.1031
+      ],
+      "orbit": [
+       -0.0,
+       -3.75,
+       -7.5,
+       -11.25,
+       -15.0,
+       -18.75,
+       -22.5,
+       -26.25,
+       -30.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/rotate/2_2.mp4",
+     "also": "rotate clockwise + zoom in"
+    },
+    {
+     "id": "ct_rotate_2_3",
+     "label": "Rotate Clockwise \u00b7 object 3",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       0.0357,
+       0.0613,
+       0.0917,
+       0.0852,
+       0.0834,
+       0.1088,
+       0.1379,
+       0.1597
+      ],
+      "orbit": [
+       -0.0,
+       -3.75,
+       -7.5,
+       -11.25,
+       -15.0,
+       -18.75,
+       -22.5,
+       -26.25,
+       -30.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/rotate/2_3.mp4",
+     "also": "rotate clockwise + zoom in"
+    },
+    {
+     "id": "ct_rotate_2_4",
+     "label": "Rotate Clockwise \u00b7 object 4",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "orbit": [
+       -0.0,
+       -3.75,
+       -7.5,
+       -11.25,
+       -15.0,
+       -18.75,
+       -22.5,
+       -26.25,
+       -30.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/rotate/2_4.mp4",
+     "also": "rotate clockwise"
+    },
+    {
+     "id": "ct_rotate_2_5",
+     "label": "Rotate Clockwise \u00b7 object 5",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "orbit": [
+       -0.0,
+       -3.75,
+       -7.5,
+       -11.25,
+       -15.0,
+       -18.75,
+       -22.5,
+       -26.25,
+       -30.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/rotate/2_5.mp4",
+     "also": "rotate clockwise"
+    },
+    {
+     "id": "ct_rotate_2_6",
+     "label": "Rotate Clockwise \u00b7 object 6",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "orbit": [
+       -0.0,
+       -3.75,
+       -7.5,
+       -11.25,
+       -15.0,
+       -18.75,
+       -22.5,
+       -26.25,
+       -30.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/rotate/2_6.mp4",
+     "also": "rotate clockwise"
+    },
+    {
+     "id": "ct_rotate_2_7",
+     "label": "Rotate Clockwise \u00b7 object 7",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       -0.0046,
+       -0.0466,
+       -0.0392,
+       -0.0811,
+       -0.091,
+       -0.1022,
+       -0.1001,
+       -0.099
+      ],
+      "orbit": [
+       -0.0,
+       -3.75,
+       -7.5,
+       -11.25,
+       -15.0,
+       -18.75,
+       -22.5,
+       -26.25,
+       -30.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/rotate/2_7.mp4",
+     "also": "rotate clockwise + zoom out"
+    },
+    {
+     "id": "ct_rotate_2_8",
+     "label": "Rotate Clockwise \u00b7 object 8",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       -0.0218,
+       -0.04,
+       -0.0678,
+       -0.1012,
+       -0.1132,
+       -0.1254,
+       -0.1251,
+       -0.125
+      ],
+      "orbit": [
+       -0.0,
+       -3.75,
+       -7.5,
+       -11.25,
+       -15.0,
+       -18.75,
+       -22.5,
+       -26.25,
+       -30.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/rotate/2_8.mp4",
+     "also": "rotate clockwise + zoom out"
+    },
+    {
+     "id": "ct_rotate_2_9",
+     "label": "Rotate Clockwise \u00b7 object 9",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       -0.008,
+       -0.0188,
+       -0.0354,
+       -0.0546,
+       -0.0727,
+       -0.084,
+       -0.0941,
+       -0.1007
+      ],
+      "orbit": [
+       -0.0,
+       -3.75,
+       -7.5,
+       -11.25,
+       -15.0,
+       -18.75,
+       -22.5,
+       -26.25,
+       -30.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/rotate/2_9.mp4",
+     "also": "rotate clockwise + zoom out"
+    },
+    {
+     "id": "ct_rotate_2_10",
+     "label": "Rotate Clockwise \u00b7 object 10",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "orbit": [
+       -0.0,
+       -3.75,
+       -7.5,
+       -11.25,
+       -15.0,
+       -18.75,
+       -22.5,
+       -26.25,
+       -30.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/rotate/2_10.mp4",
+     "also": "rotate clockwise"
+    },
+    {
+     "id": "ct_rotate_3_1",
+     "label": "OmniObject3D turntable \u00b7 object 1 \u00b7 anticlockwise",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       0.0138,
+       0.0401,
+       0.0463,
+       0.0821,
+       0.1054,
+       0.1035,
+       0.1422,
+       0.134
+      ],
+      "orbit": [
+       0.0,
+       3.75,
+       7.5,
+       11.25,
+       15.0,
+       18.75,
+       22.5,
+       26.25,
+       30.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/rotate/3_1.mp4",
+     "also": "omniobject3d object rotate anticlockwise + zoom in"
+    },
+    {
+     "id": "ct_rotate_3_2",
+     "label": "OmniObject3D turntable \u00b7 object 2 \u00b7 anticlockwise",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       0.0417,
+       0.1138,
+       0.1322,
+       0.1075,
+       0.0198,
+       -0.0716,
+       -0.091,
+       -0.1655
+      ],
+      "orbit": [
+       0.0,
+       3.75,
+       7.5,
+       11.25,
+       15.0,
+       18.75,
+       22.5,
+       26.25,
+       30.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/rotate/3_2.mp4",
+     "also": "omniobject3d object rotate anticlockwise + zoom out"
+    },
+    {
+     "id": "ct_rotate_3_3",
+     "label": "OmniObject3D turntable \u00b7 object 3 \u00b7 clockwise",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       0.0081,
+       0.0346,
+       0.0186,
+       0.1017,
+       0.1304,
+       0.1332,
+       0.1367,
+       0.0448
+      ],
+      "orbit": [
+       -0.0,
+       -3.75,
+       -7.5,
+       -11.25,
+       -15.0,
+       -18.75,
+       -22.5,
+       -26.25,
+       -30.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/rotate/3_3.mp4",
+     "also": "omniobject3d object rotate clockwise"
+    },
+    {
+     "id": "ct_rotate_3_4",
+     "label": "OmniObject3D turntable \u00b7 object 4 \u00b7 anticlockwise",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       0.0002,
+       -0.0003,
+       0.0342,
+       0.0608,
+       0.0606,
+       0.0812,
+       0.1236,
+       0.146
+      ],
+      "orbit": [
+       0.0,
+       3.75,
+       7.5,
+       11.25,
+       15.0,
+       18.75,
+       22.5,
+       26.25,
+       30.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/rotate/3_4.mp4",
+     "also": "omniobject3d object rotate anticlockwise + zoom in"
+    },
+    {
+     "id": "ct_rotate_3_5",
+     "label": "OmniObject3D turntable \u00b7 object 5 \u00b7 anticlockwise",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       0.0434,
+       0.0948,
+       0.1534,
+       0.1565,
+       0.1656,
+       0.1566,
+       0.1229,
+       0.1051
+      ],
+      "orbit": [
+       0.0,
+       3.75,
+       7.5,
+       11.25,
+       15.0,
+       18.75,
+       22.5,
+       26.25,
+       30.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/rotate/3_5.mp4",
+     "also": "omniobject3d object rotate anticlockwise + zoom in"
+    },
+    {
+     "id": "ct_rotate_3_6",
+     "label": "OmniObject3D turntable \u00b7 object 6 \u00b7 clockwise",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       0.0904,
+       0.1265,
+       0.1343,
+       0.1307,
+       0.0961,
+       0.0253,
+       0.0236,
+       -0.0113
+      ],
+      "orbit": [
+       -0.0,
+       -3.75,
+       -7.5,
+       -11.25,
+       -15.0,
+       -18.75,
+       -22.5,
+       -26.25,
+       -30.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/rotate/3_6.mp4",
+     "also": "omniobject3d object rotate clockwise"
+    },
+    {
+     "id": "ct_rotate_3_7",
+     "label": "OmniObject3D turntable \u00b7 object 7 \u00b7 anticlockwise",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       0.0024,
+       0.0078,
+       0.0139,
+       0.0248,
+       0.0337,
+       0.0412,
+       0.0443,
+       0.0702
+      ],
+      "orbit": [
+       0.0,
+       3.75,
+       7.5,
+       11.25,
+       15.0,
+       18.75,
+       22.5,
+       26.25,
+       30.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/rotate/3_7.mp4",
+     "also": "omniobject3d object rotate anticlockwise + zoom in"
+    },
+    {
+     "id": "ct_rotate_3_8",
+     "label": "OmniObject3D turntable \u00b7 object 8 \u00b7 clockwise",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       -0.0249,
+       -0.1202,
+       -0.1794,
+       -0.3151,
+       -0.4874,
+       -0.6708,
+       -0.7794,
+       -0.8591
+      ],
+      "orbit": [
+       -0.0,
+       -3.75,
+       -7.5,
+       -11.25,
+       -15.0,
+       -18.75,
+       -22.5,
+       -26.25,
+       -30.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/rotate/3_8.mp4",
+     "also": "omniobject3d object rotate clockwise + zoom out"
+    },
+    {
+     "id": "ct_rotate_3_9",
+     "label": "OmniObject3D turntable \u00b7 object 9 \u00b7 anticlockwise",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "orbit": [
+       0.0,
+       3.75,
+       7.5,
+       11.25,
+       15.0,
+       18.75,
+       22.5,
+       26.25,
+       30.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/rotate/3_9.mp4",
+     "also": "omniobject3d object rotate anticlockwise"
+    },
+    {
+     "id": "ct_rotate_3_10",
+     "label": "OmniObject3D turntable \u00b7 object 10 \u00b7 anticlockwise",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       -0.0076,
+       -0.053,
+       -0.1201,
+       -0.1565,
+       -0.1714,
+       -0.1878,
+       -0.2063,
+       -0.1996
+      ],
+      "orbit": [
+       0.0,
+       3.75,
+       7.5,
+       11.25,
+       15.0,
+       18.75,
+       22.5,
+       26.25,
+       30.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/rotate/3_10.mp4",
+     "also": "omniobject3d object rotate anticlockwise + zoom out"
+    }
+   ]
+  },
+  {
+   "name": "Multi-trajectory (same scene)",
+   "moves": [
+    {
+     "id": "ct_multi_trajectory_out_1",
+     "label": "Multi-trajectory \u00b7 Zoom Out",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       -0.0322,
+       -0.0684,
+       -0.1075,
+       -0.1494,
+       -0.194,
+       -0.2418,
+       -0.2947,
+       -0.3524
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/multi-trajectory/out/1.mp4",
+     "also": "zoom out"
+    },
+    {
+     "id": "ct_multi_trajectory_up_1",
+     "label": "Multi-trajectory \u00b7 Tilt Up",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "pitch": [
+       0.0,
+       1.8192,
+       3.8274,
+       5.8962,
+       8.165,
+       10.8648,
+       13.6714,
+       16.2276,
+       18.5822
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/multi-trajectory/up/1.mp4",
+     "also": "tilt up"
+    },
+    {
+     "id": "ct_multi_trajectory_left_1",
+     "label": "Multi-trajectory \u00b7 Pan Left",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       1.3957,
+       4.0027,
+       6.6912,
+       9.5757,
+       12.3048,
+       14.663,
+       16.8989,
+       18.7929
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/multi-trajectory/left/1.mp4",
+     "also": "pan left"
+    },
+    {
+     "id": "ct_multi_trajectory_in_1",
+     "label": "Multi-trajectory \u00b7 Zoom In",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       0.0351,
+       0.0714,
+       0.1086,
+       0.1465,
+       0.1842,
+       0.2212,
+       0.2573,
+       0.2923
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/multi-trajectory/in/1.mp4",
+     "also": "zoom in"
+    },
+    {
+     "id": "ct_multi_trajectory_down_1",
+     "label": "Multi-trajectory \u00b7 Tilt Down",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "pitch": [
+       0.0,
+       -2.5215,
+       -4.893,
+       -7.482,
+       -10.1525,
+       -12.5985,
+       -14.8529,
+       -16.7375,
+       -18.4986
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/multi-trajectory/down/1.mp4",
+     "also": "tilt down"
+    },
+    {
+     "id": "ct_multi_trajectory_right_1",
+     "label": "Multi-trajectory \u00b7 Pan Right",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       -1.9245,
+       -4.6671,
+       -7.4145,
+       -9.9228,
+       -12.349,
+       -14.7558,
+       -16.9231,
+       -18.8759
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/multi-trajectory/right/1.mp4",
+     "also": "pan right"
+    }
+   ]
+  },
+  {
+   "name": "Motions at different scales",
+   "moves": [
+    {
+     "id": "ct_scale_1_1",
+     "label": "Scale I \u00b7 scene 1 \u00b7 pan left",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       0.2249,
+       0.4499,
+       0.5557,
+       0.774,
+       1.1841,
+       1.5147,
+       1.9509,
+       2.5719
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/scale/1_1.mp4",
+     "also": "pan left"
+    },
+    {
+     "id": "ct_scale_2_1",
+     "label": "Scale I \u00b7 scene 2 \u00b7 tilt up",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "pitch": [
+       0.0,
+       1.0187,
+       3.6405,
+       6.234,
+       8.7504,
+       11.3986,
+       13.9299,
+       16.2486,
+       18.353
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/scale/2_1.mp4",
+     "also": "tilt up"
+    },
+    {
+     "id": "ct_scale_3_1",
+     "label": "Scale I \u00b7 scene 3 \u00b7 zoom out",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       -0.0292,
+       -0.0667,
+       -0.1075,
+       -0.1529,
+       -0.198,
+       -0.2419,
+       -0.2784,
+       -0.3019
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/scale/3_1.mp4",
+     "also": "zoom out"
+    },
+    {
+     "id": "ct_scale_4_1",
+     "label": "Scale I \u00b7 scene 4 \u00b7 roll CW",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "roll": [
+       0.0,
+       -1.05,
+       -2.42,
+       -3.91,
+       -5.42,
+       -6.92,
+       -8.47,
+       -10.08,
+       -11.58
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/scale/4_1.mp4",
+     "also": "roll CW"
+    },
+    {
+     "id": "ct_scale_5_1",
+     "label": "Scale I \u00b7 scene 5 \u00b7 pan left",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       1.3626,
+       4.4436,
+       7.473,
+       10.4099,
+       13.1106,
+       15.9371,
+       18.4186,
+       20.6453
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/scale/5_1.mp4",
+     "also": "pan left"
+    },
+    {
+     "id": "ct_scale_1_2",
+     "label": "Scale II \u00b7 scene 1 \u00b7 pan left",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       0.1522,
+       0.4102,
+       0.6483,
+       0.9526,
+       1.2568,
+       1.6073,
+       1.9443,
+       2.354
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/scale/1_2.mp4",
+     "also": "pan left"
+    },
+    {
+     "id": "ct_scale_2_2",
+     "label": "Scale II \u00b7 scene 2 \u00b7 tilt up",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "pitch": [
+       0.0,
+       2.6247,
+       7.473,
+       12.0266,
+       16.7534,
+       21.1592,
+       25.047,
+       28.5351,
+       32.1827
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/scale/2_2.mp4",
+     "also": "tilt up"
+    },
+    {
+     "id": "ct_scale_3_2",
+     "label": "Scale II \u00b7 scene 3 \u00b7 zoom out",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       -0.0853,
+       -0.2317,
+       -0.3479,
+       -0.4579,
+       -0.5359,
+       -0.563,
+       -0.5825,
+       -0.5931
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/scale/3_2.mp4",
+     "also": "zoom out"
+    },
+    {
+     "id": "ct_scale_4_2",
+     "label": "Scale II \u00b7 scene 4 \u00b7 roll CW",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "roll": [
+       0.0,
+       -1.82,
+       -6.21,
+       -10.58,
+       -14.86,
+       -18.91,
+       -22.84,
+       -26.85,
+       -31.39
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/scale/4_2.mp4",
+     "also": "roll CW"
+    },
+    {
+     "id": "ct_scale_5_2",
+     "label": "Scale II \u00b7 scene 5 \u00b7 pan left",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       2.7237,
+       8.6922,
+       14.5329,
+       19.906,
+       24.6712,
+       28.9977,
+       32.4803,
+       35.9044
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/scale/5_2.mp4",
+     "also": "pan left"
+    },
+    {
+     "id": "ct_scale_1_3",
+     "label": "Scale III \u00b7 scene 1 \u00b7 pan left",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       0.0992,
+       0.6086,
+       1.4221,
+       2.6115,
+       4.0357,
+       5.5007,
+       6.6782,
+       7.6551
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/scale/1_3.mp4",
+     "also": "pan left"
+    },
+    {
+     "id": "ct_scale_2_3",
+     "label": "Scale III \u00b7 scene 2 \u00b7 tilt up",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "pitch": [
+       0.0,
+       5.1334,
+       14.3654,
+       21.2857,
+       25.8668,
+       33.255,
+       35,
+       35,
+       35
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/scale/2_3.mp4",
+     "also": "tilt up"
+    },
+    {
+     "id": "ct_scale_3_3",
+     "label": "Scale III \u00b7 scene 3 \u00b7 zoom out",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       -0.0943,
+       -0.2747,
+       -0.448,
+       -0.6134,
+       -0.8242,
+       -0.9,
+       -0.9,
+       -0.9
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/scale/3_3.mp4",
+     "also": "zoom out"
+    },
+    {
+     "id": "ct_scale_4_3",
+     "label": "Scale III \u00b7 scene 4 \u00b7 roll CW",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "roll": [
+       0.0,
+       -2.75,
+       -9.17,
+       -15.35,
+       -21.44,
+       -26.88,
+       -32.17,
+       -37.77,
+       -43.71
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/scale/4_3.mp4",
+     "also": "roll CW"
+    },
+    {
+     "id": "ct_scale_5_3",
+     "label": "Scale III \u00b7 scene 5 \u00b7 pan left",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       4.7526,
+       14.1354,
+       23.8408,
+       32.1495,
+       39.1239,
+       44.4346,
+       45,
+       45
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/scale/5_3.mp4",
+     "also": "pan left"
+    }
+   ]
+  },
+  {
+   "name": "CamTrol vs prompt engineering",
+   "moves": [
+    {
+     "id": "ct_compare_1_1",
+     "label": "vs prompt engineering \u00b7 \"A dragon...\" \u00b7 prompt only \u00b7 zoom out + pan left",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       -0.6682,
+       -1.356,
+       -3.4559,
+       -4.1673,
+       -2.5521,
+       1.4949,
+       2.2813,
+       2.9085
+      ],
+      "dolly": [
+       0.0,
+       0.0079,
+       -0.0021,
+       -0.0499,
+       -0.038,
+       -0.0332,
+       -0.0392,
+       -0.054,
+       -0.0641
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/compare/1_1.mp4",
+     "also": "zoom out + pan left"
+    },
+    {
+     "id": "ct_compare_1_2",
+     "label": "vs prompt engineering \u00b7 \"A dragon...\" \u00b7 prompt +\"camera zooms in\" \u00b7 zoom out",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       -0.0326,
+       -0.0732,
+       -0.1283,
+       -0.1763,
+       -0.228,
+       -0.275,
+       -0.2812,
+       -0.2867
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/compare/1_2.mp4",
+     "also": "zoom out"
+    },
+    {
+     "id": "ct_compare_1_3",
+     "label": "vs prompt engineering \u00b7 \"A dragon...\" \u00b7 +CamTrol \u00b7 zoom in",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       0.0296,
+       0.0639,
+       0.1056,
+       0.1442,
+       0.1814,
+       0.2198,
+       0.2569,
+       0.2873
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/compare/1_3.mp4",
+     "also": "zoom in"
+    },
+    {
+     "id": "ct_compare_2_1",
+     "label": "vs prompt engineering \u00b7 \"People linger...\" \u00b7 prompt only \u00b7 tilt down",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "pitch": [
+       0.0,
+       -3.5087,
+       -7.382,
+       -11.0422,
+       -13.4115,
+       -15.6798,
+       -17.3279,
+       -18.0904,
+       -18.2039
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/compare/2_1.mp4",
+     "also": "tilt down"
+    },
+    {
+     "id": "ct_compare_2_2",
+     "label": "vs prompt engineering \u00b7 \"People linger...\" \u00b7 prompt +\"rotates clockwise\" \u00b7 zoom in + tilt down",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "pitch": [
+       0.0,
+       -5.0744,
+       -11.0804,
+       -11.9317,
+       -12.349,
+       -12.6958,
+       -12.8028,
+       -12.6832,
+       -12.6139
+      ],
+      "dolly": [
+       0.0,
+       0.0232,
+       0.0139,
+       0.0261,
+       0.0375,
+       0.049,
+       0.0597,
+       0.0727,
+       0.0886
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/compare/2_2.mp4",
+     "also": "zoom in + tilt down"
+    },
+    {
+     "id": "ct_compare_2_3",
+     "label": "vs prompt engineering \u00b7 \"People linger...\" \u00b7 +CamTrol \u00b7 rotate clockwise",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "orbit": [
+       -0.0,
+       -3.75,
+       -7.5,
+       -11.25,
+       -15.0,
+       -18.75,
+       -22.5,
+       -26.25,
+       -30.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/compare/2_3.mp4",
+     "also": "rotate clockwise"
+    },
+    {
+     "id": "ct_compare_3_1",
+     "label": "vs prompt engineering \u00b7 \"A ceramic cat...\" \u00b7 prompt only \u00b7 pan right + tilt up + roll CW",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       -5.3827,
+       -6.1424,
+       -6.149,
+       -6.1424,
+       -6.1424,
+       -6.1424,
+       -6.1555,
+       -6.2993
+      ],
+      "pitch": [
+       0.0,
+       3.9303,
+       4.4962,
+       4.5028,
+       4.5291,
+       4.5488,
+       4.5882,
+       4.6277,
+       4.4568
+      ],
+      "roll": [
+       0.0,
+       -9.8,
+       -11.2,
+       -11.21,
+       -11.22,
+       -11.22,
+       -11.23,
+       -11.17,
+       -10.85
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/compare/3_1.mp4",
+     "also": "pan right + tilt up + roll CW"
+    },
+    {
+     "id": "ct_compare_3_2",
+     "label": "vs prompt engineering \u00b7 \"A ceramic cat...\" \u00b7 prompt +\"rotates anticlockwise\" \u00b7 almost still",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/compare/3_2.mp4",
+     "also": "almost still"
+    },
+    {
+     "id": "ct_compare_3_3",
+     "label": "vs prompt engineering \u00b7 \"A ceramic cat...\" \u00b7 +CamTrol \u00b7 rotate anticlockwise",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "orbit": [
+       0.0,
+       3.75,
+       7.5,
+       11.25,
+       15.0,
+       18.75,
+       22.5,
+       26.25,
+       30.0
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/compare/3_3.mp4",
+     "also": "rotate anticlockwise"
+    },
+    {
+     "id": "ct_compare_4_1",
+     "label": "vs prompt engineering \u00b7 \"Roses and birds...\" \u00b7 prompt only \u00b7 pan left + tilt down",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       0.2316,
+       1.7461,
+       4.7394,
+       8.414,
+       10.5059,
+       11.176,
+       11.7288,
+       12.8531
+      ],
+      "pitch": [
+       0.0,
+       -1.0717,
+       -2.017,
+       -1.6667,
+       -1.4684,
+       -3.2779,
+       -5.3958,
+       -6.3908,
+       -7.7201
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/compare/4_1.mp4",
+     "also": "pan left + tilt down"
+    },
+    {
+     "id": "ct_compare_4_2",
+     "label": "vs prompt engineering \u00b7 \"Roses and birds...\" \u00b7 prompt +\"pans right\" \u00b7 pan left + tilt down + roll CW",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       1.8122,
+       5.2975,
+       9.0539,
+       12.1215,
+       15.2928,
+       18.186,
+       20.9172,
+       23.2179
+      ],
+      "pitch": [
+       0.0,
+       -0.4763,
+       -1.5279,
+       -2.3143,
+       -2.8623,
+       -3.2647,
+       -3.568,
+       -4.0357,
+       -4.6277
+      ],
+      "roll": [
+       0.0,
+       -0.35,
+       -1.22,
+       -1.89,
+       -2.72,
+       -3.37,
+       -4.12,
+       -4.7,
+       -5.15
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/compare/4_2.mp4",
+     "also": "pan left + tilt down + roll CW"
+    },
+    {
+     "id": "ct_compare_4_3",
+     "label": "vs prompt engineering \u00b7 \"Roses and birds...\" \u00b7 +CamTrol \u00b7 pan right + roll ACW",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       -2.7303,
+       -7.1867,
+       -12.5761,
+       -18.7811,
+       -24.7967,
+       -29.5113,
+       -33.329,
+       -36.7249
+      ],
+      "roll": [
+       0.0,
+       0.6,
+       1.59,
+       2.88,
+       4.28,
+       5.7,
+       7.17,
+       8.9,
+       10.14
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/compare/4_3.mp4",
+     "also": "pan right + roll ACW"
+    },
+    {
+     "id": "ct_compare_5_1",
+     "label": "vs prompt engineering \u00b7 \"Volcano explodes...\" \u00b7 prompt only \u00b7 pan right + tilt down",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       -7.2192,
+       -8.647,
+       -9.0023,
+       -8.8408,
+       -8.9958,
+       -9.0668,
+       -8.9958,
+       -9.0087
+      ],
+      "pitch": [
+       0.0,
+       -3.3834,
+       -4.4107,
+       -4.4173,
+       -3.8776,
+       -3.9237,
+       -4.187,
+       -4.3515,
+       -4.5685
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/compare/5_1.mp4",
+     "also": "pan right + tilt down"
+    },
+    {
+     "id": "ct_compare_5_2",
+     "label": "vs prompt engineering \u00b7 \"Volcano explodes...\" \u00b7 prompt +\"zooms in, pedestal up\" \u00b7 zoom in + pan left + roll ACW",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "yaw": [
+       0.0,
+       -0.1786,
+       -1.1312,
+       1.7791,
+       5.4417,
+       12.0519,
+       15.003,
+       15.9799,
+       18.0426
+      ],
+      "roll": [
+       0.0,
+       1.07,
+       7.8,
+       6.68,
+       5.36,
+       3.07,
+       2.47,
+       2.48,
+       3.04
+      ],
+      "dolly": [
+       0.0,
+       0.1035,
+       0.2813,
+       0.4347,
+       0.5247,
+       0.5462,
+       0.572,
+       0.5898,
+       0.6052
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/compare/5_2.mp4",
+     "also": "zoom in + pan left + roll ACW"
+    },
+    {
+     "id": "ct_compare_5_3",
+     "label": "vs prompt engineering \u00b7 \"Volcano explodes...\" \u00b7 +CamTrol \u00b7 zoom in + pedestal up",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "y": [
+       0.0,
+       -0.0094,
+       -0.0029,
+       0.0051,
+       0.0263,
+       0.0822,
+       0.1702,
+       0.1957,
+       0.2087
+      ],
+      "dolly": [
+       0.0,
+       0.0441,
+       0.1596,
+       0.1908,
+       0.1932,
+       0.1985,
+       0.2007,
+       0.2018,
+       0.2035
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/compare/5_3.mp4",
+     "also": "zoom in + pedestal up"
+    }
+   ]
+  },
+  {
+   "name": "CogVideoX + CamTrol",
+   "moves": [
+    {
+     "id": "ct_cogvideox_1",
+     "label": "CogVideoX + CamTrol \u00b7 Zoom In",
+     "path": {
+      "t": [
+       0.0,
+       0.125,
+       0.25,
+       0.375,
+       0.5,
+       0.625,
+       0.75,
+       0.875,
+       1.0
+      ],
+      "dolly": [
+       0.0,
+       0.0719,
+       0.1545,
+       0.2241,
+       0.2908,
+       0.3561,
+       0.4155,
+       0.4844,
+       0.5494
+      ]
+     },
+     "preview": "https://lifedecoder.github.io/CamTrol/videos/cogvideox/1.mp4",
+     "also": "zoom in"
+    }
+   ]
+  },
+  {
+   "name": "Simple moves (any size)",
+   "moves": [
+    {
+     "id": "zoom_in",
+     "label": "Zoom In",
+     "segments": [
+      [
+       "zoom_in"
+      ]
+     ],
+     "also": "push in dolly in forward closer"
+    },
+    {
+     "id": "zoom_out",
+     "label": "Zoom Out",
+     "segments": [
+      [
+       "zoom_out"
+      ]
+     ],
+     "also": "pull out dolly out back away"
+    },
+    {
+     "id": "pan_left",
+     "label": "Pan Left",
+     "segments": [
+      [
+       "pan_left"
+      ]
+     ],
+     "also": "turn left yaw"
+    },
+    {
+     "id": "pan_right",
+     "label": "Pan Right",
+     "segments": [
+      [
+       "pan_right"
+      ]
+     ],
+     "also": "turn right yaw"
+    },
+    {
+     "id": "tilt_up",
+     "label": "Tilt Up",
+     "segments": [
+      [
+       "tilt_up"
+      ]
+     ],
+     "also": "look up pitch"
+    },
+    {
+     "id": "tilt_down",
+     "label": "Tilt Down",
+     "segments": [
+      [
+       "tilt_down"
+      ]
+     ],
+     "also": "look down pitch"
+    },
+    {
+     "id": "truck_left",
+     "label": "Truck Left",
+     "segments": [
+      [
+       "truck_left"
+      ]
+     ],
+     "also": "slide left track left strafe"
+    },
+    {
+     "id": "truck_right",
+     "label": "Truck Right",
+     "segments": [
+      [
+       "truck_right"
+      ]
+     ],
+     "also": "slide right track right strafe"
+    },
+    {
+     "id": "pedestal_up",
+     "label": "Pedestal Up",
+     "segments": [
+      [
+       "pedestal_up"
+      ]
+     ],
+     "also": "rise boom up crane up elevate"
+    },
+    {
+     "id": "pedestal_down",
+     "label": "Pedestal Down",
+     "segments": [
+      [
+       "pedestal_down"
+      ]
+     ],
+     "also": "sink boom down crane down lower"
+    },
+    {
+     "id": "roll_cw",
+     "label": "Roll CW",
+     "segments": [
+      [
+       "roll_cw"
+      ]
+     ],
+     "also": "roll clockwise dutch"
+    },
+    {
+     "id": "roll_acw",
+     "label": "Roll ACW",
+     "segments": [
+      [
+       "roll_acw"
+      ]
+     ],
+     "also": "roll anticlockwise counterclockwise dutch"
+    },
+    {
+     "id": "rotate_cw",
+     "label": "Rotate Clockwise",
+     "segments": [
+      [
+       "rotate_cw"
+      ]
+     ],
+     "also": "orbit arc around 360 turntable"
+    },
+    {
+     "id": "rotate_acw",
+     "label": "Rotate Anticlockwise",
+     "segments": [
+      [
+       "rotate_acw"
+      ]
+     ],
+     "also": "orbit arc around counterclockwise turntable"
+    }
+   ]
+  },
+  {
+   "name": "More combinations",
+   "moves": [
+    {
+     "id": "zoom_in_tilt_up",
+     "label": "Zoom In + Tilt Up",
+     "segments": [
+      [
+       "zoom_in",
+       "tilt_up"
+      ]
+     ],
+     "also": "reveal"
+    },
+    {
+     "id": "crane_up_tilt_down",
+     "label": "Pedestal Up + Tilt Down",
+     "segments": [
+      [
+       "pedestal_up",
+       "tilt_down"
+      ]
+     ],
+     "also": "crane shot overhead"
+    },
+    {
+     "id": "zoom_in_pan_left",
+     "label": "Zoom In + Pan Left",
+     "segments": [
+      [
+       "zoom_in",
+       "pan_left"
+      ]
+     ]
+    },
+    {
+     "id": "zoom_in_pan_right",
+     "label": "Zoom In + Pan Right",
+     "segments": [
+      [
+       "zoom_in",
+       "pan_right"
+      ]
+     ]
+    },
+    {
+     "id": "truck_left_pan_right",
+     "label": "Truck Left + Pan Right",
+     "segments": [
+      [
+       "truck_left",
+       "pan_right"
+      ]
+     ],
+     "also": "parallax arc"
+    },
+    {
+     "id": "truck_right_pan_left",
+     "label": "Truck Right + Pan Left",
+     "segments": [
+      [
+       "truck_right",
+       "pan_left"
+      ]
+     ],
+     "also": "parallax arc"
+    },
+    {
+     "id": "complex_1",
+     "label": "Push in turning left, then slide right looking up",
+     "segments": [
+      [
+       "zoom_in",
+       "pan_left"
+      ],
+      [
+       "truck_right",
+       "tilt_up"
+      ]
+     ],
+     "also": "zoom in turning left, then slide right looking up"
+    },
+    {
+     "id": "complex_2",
+     "label": "Rising orbit (spiral)",
+     "segments": [
+      [
+       "rotate_cw",
+       "pedestal_up"
+      ]
+     ],
+     "also": "rising orbit spiral"
+    },
+    {
+     "id": "complex_3",
+     "label": "Slide, push in with a roll, then turn",
+     "segments": [
+      [
+       "truck_left"
+      ],
+      [
+       "zoom_in",
+       "roll_cw"
+      ],
+      [
+       "pan_right"
+      ]
+     ],
+     "also": "slide, push in with a roll, turn"
+    },
+    {
+     "id": "zoom_in_then_pedestal_up",
+     "label": "Zoom In, then Pedestal Up",
+     "segments": [
+      [
+       "zoom_in"
+      ],
+      [
+       "pedestal_up"
+      ]
+     ]
+    },
+    {
+     "id": "camtrol_five_way",
+     "label": "Zoom Out + Pedestal Up + Truck Left + Tilt Down + Pan Right",
+     "segments": [
+      [
+       "zoom_out",
+       "pedestal_up",
+       "truck_left",
+       "tilt_down",
+       "pan_right"
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

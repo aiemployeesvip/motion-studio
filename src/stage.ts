@@ -1202,6 +1202,8 @@ export class Stage {
     this.applyBackdrop()
   }
 
+  /** ✈ keyboard flying: don't re-aim the camera at the orbit target every frame. */
+  freeFly = false
   private videoTex: VideoTexture | null = null
   /** A video (a camera move from the sequencer) filling the view behind the characters; null puts the backdrop back. */
   setVideoBackground(el: HTMLVideoElement | null) {
@@ -1461,7 +1463,7 @@ export class Stage {
       if (tw.t >= tw.dur) this.tween = undefined
     }
     if (this.gizmo.animating) { this.gizmo.update(dt); this.currentView = '' }
-    else this.controls.update()
+    else if (!this.freeFly) this.controls.update()   // free fly (✈): the camera points wherever it was turned
     this.lookTarget.position.copy(this.camera.position) // eyes follow whichever camera is active
     this.renderer.clear()
     this.renderer.render(this.scene, this.camera)

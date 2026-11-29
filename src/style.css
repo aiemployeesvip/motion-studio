@@ -371,3 +371,11 @@ input[type=text], input[type=password], textarea { background: var(--panel2); bo
 .camlist li { flex-wrap: wrap; }
 .camlist li > button { flex: 0 0 auto; width: auto; }
 .camlist .cam-move .row select { min-width: 82px; }
+/* CamTrol's preview of the highlighted motion, beside the list */
+.cbg-preview { position: absolute; z-index: 31; right: calc(100% + 8px); top: calc(100% + 2px); width: 220px; border-radius: 8px; border: 1px solid var(--line); background: #000; box-shadow: 0 8px 24px #0008; }
+/* 🎯 picking the end spot · ✈ flying the camera */
+#viewport.picking { cursor: crosshair; }
+.spot-mark { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 2px solid var(--accent); border-radius: 50%; box-shadow: 0 0 0 2px #0008, inset 0 0 0 4px #ff7ac055; pointer-events: none; z-index: 5; }
+.spot-mark::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; background: var(--accent); border-radius: 50%; }
+.fly-bar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 6; background: #14151be6; border: 1px solid var(--accent); border-radius: 10px; padding: 6px 12px; font-size: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; max-width: 92%; }
+.fly-bar .fly-t { color: var(--accent2); font-variant-numeric: tabular-nums; }

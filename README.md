@@ -28,7 +28,7 @@ In the app, open **Backdrop → 🪄 Create background (AI)**:
 |---|---|---|
 | **① Describe the place → Make picture** | Z-Image Turbo paints it; it becomes your backdrop | **~30 s** |
 | **② Make 2K panorama** | the picture grows into a 2K 360° panorama; Depth Pro 2 measures the room and it's projected onto a room-shaped box | **~10–15 min** |
-| **③ Make camera move** | frame the shot, pick **any CamTrol camera motion** from a searchable list (or write your own: `zoom in then pan left + tilt up`), its size (Scale I/II/III) and length. The shot is **upscaled first** (RealESRGAN ×2 + a light Z-Image Turbo pass), then moved | **~2 min** (Fast engine) · ~5–10 min (Wan engine) |
+| **③ Make camera move** | frame the shot, then pick **any of the 118 CamTrol videos' camera motions** from a searchable list (143 moves in all), **🎯 click the spot** the camera should end at, or **✈ fly it with the keyboard**; pick its size (Scale I/II/III) and length. The shot is **upscaled first** (RealESRGAN ×2 + a light Z-Image Turbo pass), then moved | **~2 min** (Fast engine) · ~5–10 min (Wan engine) |
 
 ![The whole pipeline on a real run: picture, 2K panorama, and three frames of the camera move](docs/create-background.jpg)
 
@@ -37,18 +37,35 @@ In the app, open **Backdrop → 🪄 Create background (AI)**:
 The clips are listed under the panel and saved in your data folder under `studio/camera-moves/`. Before each step the app
 frees the GPU (it pauses the voice models) and runs one model at a time, so it stays inside 8 GB.
 
-## Camera moves: every CamTrol motion, ~2 minutes each
+## Camera moves: every CamTrol video, ~2 minutes each
 
-Every camera motion on the [CamTrol](https://lifedecoder.github.io/CamTrol/) project page is in the list:
+The [CamTrol](https://lifedecoder.github.io/CamTrol/) project page has 119 video elements (118 different clips; the method
+video appears twice). **Every one is in the list**, with the camera motion **measured from the clip itself** (optical flow:
+slide, zoom and roll over time, mapped to pan/tilt or truck/pedestal by the page's caption; turntables become an orbit), so
+picking one replays that clip's move on your picture. Highlight one and CamTrol's own preview plays beside the list.
 
-| Group | Motions |
+| Group (as on the page) | Clips |
 |---|---|
-| Basic | Zoom In · Zoom Out · Pan Left · Pan Right · Tilt Up · Tilt Down · Truck Left · Truck Right · Pedestal Up · Pedestal Down · Roll CW · Roll ACW |
-| Hybrid | Zoom In first, then Pedestal Up · Zoom Out + Pedestal Up + Truck Left + Tilt Down + Pan Right · plus Zoom In + Tilt Up, Pedestal Up + Tilt Down (crane), Zoom In + Pan Left/Right, Truck + opposite Pan (parallax arc) |
-| Complex | Complex Trajectory I · II · III |
-| 3D rotation | Rotate Clockwise · Rotate Anticlockwise (orbit around the middle of the scene) |
-| Scale | Scale I (small) · Scale II (medium) · Scale III (large) |
-| Your own | any mix of the basic motions: `then` = one after another, `+` / `and` = together, e.g. `pedestal up + rotate cw then zoom in` |
+| Showcase (the banner at the top) | 18 |
+| Method (the camera arcing around the subject) | 1 |
+| Basic: Zoom In/Out · Pan Left/Right · Tilt Up/Down · Truck Right · Pedestal Down · Roll CW/ACW | 10 |
+| Hybrid (Zoom In then Pedestal Up; the five-way mix) and Complex Trajectory I / II / III | 22 |
+| 3D rotation: Rotate Anticlockwise · Rotate Clockwise · the OmniObject3D turntables | 30 |
+| Multi-trajectory (one scene, six moves) | 6 |
+| Motions at different scales: Scale I / II / III of 5 scenes | 15 |
+| CamTrol vs prompt engineering (prompt only, prompt + camera words, +CamTrol) | 15 |
+| CogVideoX + CamTrol | 1 |
+
+Plus 14 simple moves at any size and 11 combinations, and **your own**: any mix of the basic motions, `then` = one after
+another, `+` / `and` = together (`pedestal up + rotate cw then zoom in`). `ai/camtrol_measure.py` and
+`ai/camtrol_catalog.py` rebuild the list (CamTrol's videos are only measured, not included here).
+
+**🎯 Click end spot:** click anywhere on the stage; the camera flies toward that spot (halfway at Scale II) and turns to face it.
+
+**✈ Fly it (keyboard):** fly the camera yourself and the move follows your exact path and timing:
+W/S forward/back · A/D sideways · R/F up/down · ←/→ turn · ↑/↓ look up/down · Q/E roll · Shift faster · Enter done · Esc cancel.
+
+![A flown path, Scale III roll, and Showcase 18 (zoom in + pan left + tilt up) on the same bakery: first, middle and last frame](docs/camtrol-clips.jpg)
 
 **The Fast engine** (default) only asks the image model for **one** new picture:
 
@@ -62,8 +79,8 @@ Every camera motion on the [CamTrol](https://lifedecoder.github.io/CamTrol/) pro
 `python ai/frame_gen.py IN.mp4 OUT.mp4 --passes 1` also doubles the frame rate of any video.
 
 ### Camera moves from your cameras
-Every saved camera (Backdrop → **Cameras**) has a **🎥** button: pick a motion from the dropdown, a size and a length,
-press **Make move**. It looks through that camera, makes the move with the same pipeline, and drops the clip onto the
+Every saved camera (Backdrop → **Cameras**) has a **🎥** button: pick any of the 143 motions from the dropdown (or
+🎯 click its end spot, or ✈ fly it), a size and a length, press **Make move**. It looks through that camera, makes the move with the same pipeline, and drops the clip onto the
 sequencer at the playhead.
 
 ![A camera's 🎥 dropdown, and its finished move on the sequencer's video row](docs/camera-controller.jpg)
@@ -128,7 +145,7 @@ $PY ai/create_background.py move my-shot.png move.mp4 --move pan_left        # o
 | Studio app | `src/`, `index.html`, `vite.config.ts` | VRM characters, mocap, cameras, backdrops, 360° rooms (box or dome projection), recording |
 | Create background | `ai/create_background.py`, `ai/setup_ai.py`, `ai/start_comfy.py` | the three steps above, the installer, the ComfyUI starter |
 | Depth & rooms | `ai/dp2_depth.py`, `ai/pano_depth.py`, `ai/pano_room.py` | depth from a picture; 360° depth from cube faces with scale-aligned fusion; room box from depth |
-| Camera moves (Fast) | `ai/camtrol_moves.json`, `ai/camtrol_path.py`, `ai/zimage_inpaint.py`, `ai/frame_gen.py` | every CamTrol motion → last view painted by Z-Image → keyframes from both point clouds → Nano in-between frames |
+| Camera moves (Fast) | `ai/camtrol_moves.json` (+ `ai/camtrol_measure.py`, `ai/camtrol_catalog.py`), `ai/camtrol_path.py`, `ai/zimage_inpaint.py`, `ai/frame_gen.py` | every CamTrol motion → last view painted by Z-Image → keyframes from both point clouds → Nano in-between frames |
 | Camera moves (Wan) | `ai/zimage_outpaint.py`, `ai/camtrol_render.py`, `ai/cam_tests.py` | outpaint → point-cloud render along the path → video model |
 | Low-VRAM world gen | `ai/splatkit_lowvram.py`, `ai/world_*.py` | Mickmumpitz's SplatKit World, quantized to fit 8 GB VRAM |
 | ComfyUI nodes | `comfy_nodes/` | Wan 2.2 Fun **5B** Camera support + CamTrol latent; Matrix-3D 5B LoRA loader |

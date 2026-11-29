@@ -157,6 +157,7 @@
         <div class="cbg-motion" id="cbgMotion">
           <input id="cbgMoveSearch" type="search" autocomplete="off" spellcheck="false" placeholder="🔍 Search motions… or type your own: zoom in then pan left" />
           <div id="cbgMoveList" class="cbg-movelist" role="listbox" hidden></div>
+          <video id="cbgPreview" class="cbg-preview" muted loop playsinline hidden></video>
         </div>
         <p id="cbgMovePicked" class="hint">Camera motion: <b>Pan Left</b></p>
         <div class="row gap cbg-opts">
@@ -165,6 +166,7 @@
           <label>Engine <select id="cbgEngine"><option value="fast" selected>Fast: Z-Image last frame + Nano (~2 min)</option><option value="wan">Wan 1.3B (~5–10 min, truck/zoom in only)</option></select></label>
         </div>
         <button id="cbgGo" class="ghost">🎥 Make camera move</button>
+        <div class="row gap"><button id="cbgSpot" class="ghost" title="Click on the stage where the camera should end up; it flies there and turns to face it">🎯 Click end spot</button><button id="cbgFly" class="ghost" title="Fly the camera with the keyboard (W A S D, R/F, arrows, Q/E); the move follows your path">✈ Fly it (keyboard)</button></div>
         <div id="cbgJob" class="hint"></div>
         <div id="cbgClips"></div>
       </details>
