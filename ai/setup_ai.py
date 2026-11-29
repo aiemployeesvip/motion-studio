@@ -42,7 +42,7 @@ MODELS = [
     ("mickmumpitz/Krea2-360-ERP-LoRAs", "krea2_oedit_360_erp_outpaint_lora_v1.safetensors", "loras", None, 0.23),
     ("mickmumpitz/Krea2-360-ERP-LoRAs", "krea2_t2i_360_erp_lora_v1.safetensors", "loras", None, 0.23),
 ]
-# ComfyUI node packs the panorama graph uses (all open source)
+# ComfyUI node packs the panorama graph uses (third-party, open source)
 PACKS = ["mickmumpitz/ComfyUI-SplatKit-World", "mickmumpitz/ComfyUI-SplatKit", "mickmumpitz/ComfyUI-Mickmumpitz-Nodes",
          "ostris/ComfyUI-Krea2-Ostris-Edit", "cubiq/ComfyUI_essentials", "ssitu/ComfyUI_UltimateSDUpscale"]
 
