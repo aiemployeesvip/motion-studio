@@ -153,9 +153,18 @@
         <button id="cbgImage" class="ghost">🖼 Make picture (~30 s)</button>
         <p class="cbg-step"><b>② Turn it into a 360° room</b> <span class="hint">(uses the backdrop picked above)</span></p>
         <button id="cbgPano" class="ghost">🌐 Make 2K panorama (~10–15 min)</button>
-        <p class="cbg-step"><b>③ Move the camera</b> <span class="hint">Frame the shot on the stage first. It's upscaled, then the camera moves.</span></p>
-        <div class="seg" id="cbgMove"><button data-move="pan_left" class="on">⟵ Pan left</button><button data-move="pan_right">Pan right ⟶</button><button data-move="push_in">Push in</button></div>
-        <button id="cbgGo" class="ghost">🎥 Make camera move (~5–10 min)</button>
+        <p class="cbg-step"><b>③ Move the camera</b> <span class="hint">Frame the shot on the stage first. Every CamTrol motion, or write your own.</span></p>
+        <div class="cbg-motion" id="cbgMotion">
+          <input id="cbgMoveSearch" type="search" autocomplete="off" spellcheck="false" placeholder="🔍 Search motions… or type your own: zoom in then pan left" />
+          <div id="cbgMoveList" class="cbg-movelist" role="listbox" hidden></div>
+        </div>
+        <p id="cbgMovePicked" class="hint">Camera motion: <b>Pan Left</b></p>
+        <div class="row gap cbg-opts">
+          <label>Size <select id="cbgScale"><option value="0.5">Scale I (small)</option><option value="1" selected>Scale II (medium)</option><option value="1.6">Scale III (large)</option></select></label>
+          <label>Length <select id="cbgSeconds"><option>3</option><option selected>4</option><option>6</option><option>8</option></select> s</label>
+          <label>Engine <select id="cbgEngine"><option value="fast" selected>Fast: Z-Image last frame + Nano (~2 min)</option><option value="wan">Wan 1.3B (~5–10 min, truck/zoom in only)</option></select></label>
+        </div>
+        <button id="cbgGo" class="ghost">🎥 Make camera move</button>
         <div id="cbgJob" class="hint"></div>
         <div id="cbgClips"></div>
       </details>

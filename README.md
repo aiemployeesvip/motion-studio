@@ -28,7 +28,7 @@ In the app, open **Backdrop → 🪄 Create background (AI)**:
 |---|---|---|
 | **① Describe the place → Make picture** | Z-Image Turbo paints it; it becomes your backdrop | **~30 s** |
 | **② Make 2K panorama** | the picture grows into a 2K 360° panorama; Depth Pro 2 measures the room and it's projected onto a room-shaped box | **~10–15 min** |
-| **③ Make camera move** | frame the shot, pick Pan left / Pan right / Push in. The shot is **upscaled first** (RealESRGAN ×2 + a light Z-Image Turbo pass), then moved | **~5–10 min per camera move** |
+| **③ Make camera move** | frame the shot, pick **any CamTrol camera motion** from a searchable list (or write your own: `zoom in then pan left + tilt up`), its size (Scale I/II/III) and length. The shot is **upscaled first** (RealESRGAN ×2 + a light Z-Image Turbo pass), then moved | **~2 min** (Fast engine) · ~5–10 min (Wan engine) |
 
 ![The whole pipeline on a real run: picture, 2K panorama, and three frames of the camera move](docs/create-background.jpg)
 
@@ -37,7 +37,43 @@ In the app, open **Backdrop → 🪄 Create background (AI)**:
 The clips are listed under the panel and saved in your data folder under `studio/camera-moves/`. Before each step the app
 frees the GPU (it pauses the voice models) and runs one model at a time, so it stays inside 8 GB.
 
-## Camera moves: what we tested
+## Camera moves: every CamTrol motion, ~2 minutes each
+
+Every camera motion on the [CamTrol](https://lifedecoder.github.io/CamTrol/) project page is in the list:
+
+| Group | Motions |
+|---|---|
+| Basic | Zoom In · Zoom Out · Pan Left · Pan Right · Tilt Up · Tilt Down · Truck Left · Truck Right · Pedestal Up · Pedestal Down · Roll CW · Roll ACW |
+| Hybrid | Zoom In first, then Pedestal Up · Zoom Out + Pedestal Up + Truck Left + Tilt Down + Pan Right · plus Zoom In + Tilt Up, Pedestal Up + Tilt Down (crane), Zoom In + Pan Left/Right, Truck + opposite Pan (parallax arc) |
+| Complex | Complex Trajectory I · II · III |
+| 3D rotation | Rotate Clockwise · Rotate Anticlockwise (orbit around the middle of the scene) |
+| Scale | Scale I (small) · Scale II (medium) · Scale III (large) |
+| Your own | any mix of the basic motions: `then` = one after another, `+` / `and` = together, e.g. `pedestal up + rotate cw then zoom in` |
+
+**The Fast engine** (default) only asks the image model for **one** new picture:
+
+1. **Depth Pro 2** turns the shot into a 3D point cloud (rendered on the GPU, with "flying pixels" on depth edges left out so nothing streaks).
+2. The camera is moved to its **last** position and that view is rendered. **Z-Image Turbo** paints only what's new there (the holes and badly stretched spots); everything else keeps the real pixels.
+3. Keyframes along the path are rendered from **both** point clouds (the shot's and the finished last frame's), so what the camera discovers looks the same all the way through.
+4. **[Open-Frame-gen](https://github.com/Deadly-pro/Open-Frame-gen) Nano** (a 90K-parameter frame interpolator, MIT) makes the frames in between: keyframes every 4th frame, 2 passes → smooth 24 fps.
+
+![Complex Trajectory I (zoom in turning left, then slide right looking up), one frame per second](docs/camtrol-fast.jpg)
+
+`python ai/frame_gen.py IN.mp4 OUT.mp4 --passes 1` also doubles the frame rate of any video.
+
+### Camera moves from your cameras
+Every saved camera (Backdrop → **Cameras**) has a **🎥** button: pick a motion from the dropdown, a size and a length,
+press **Make move**. It looks through that camera, makes the move with the same pipeline, and drops the clip onto the
+sequencer at the playhead.
+
+![A camera's 🎥 dropdown, and its finished move on the sequencer's video row](docs/camera-controller.jpg)
+
+### Video on the sequencer, frame by frame
+The sequencer has a **🎬 Video** row. Drag a finished camera move from under the Create background panel (or any video
+file from your computer) onto the timeline. It plays behind the characters in step with everything else; scrub to any
+point, or step one frame at a time with **⏮ / ⏭** or the **,** and **.** keys. The time readout shows the frame number.
+
+## Camera moves: what we tested (the Wan engine)
 
 We tried 8 ways of moving a camera through a still room picture (5 rooms each, 832×480, 49 frames, on an 8 GB card). The winner:
 
@@ -92,14 +128,15 @@ $PY ai/create_background.py move my-shot.png move.mp4 --move pan_left        # o
 | Studio app | `src/`, `index.html`, `vite.config.ts` | VRM characters, mocap, cameras, backdrops, 360° rooms (box or dome projection), recording |
 | Create background | `ai/create_background.py`, `ai/setup_ai.py`, `ai/start_comfy.py` | the three steps above, the installer, the ComfyUI starter |
 | Depth & rooms | `ai/dp2_depth.py`, `ai/pano_depth.py`, `ai/pano_room.py` | depth from a picture; 360° depth from cube faces with scale-aligned fusion; room box from depth |
-| Camera moves | `ai/zimage_outpaint.py`, `ai/camtrol_render.py`, `ai/cam_tests.py` | outpaint → point-cloud render along the path → video model |
+| Camera moves (Fast) | `ai/camtrol_moves.json`, `ai/camtrol_path.py`, `ai/zimage_inpaint.py`, `ai/frame_gen.py` | every CamTrol motion → last view painted by Z-Image → keyframes from both point clouds → Nano in-between frames |
+| Camera moves (Wan) | `ai/zimage_outpaint.py`, `ai/camtrol_render.py`, `ai/cam_tests.py` | outpaint → point-cloud render along the path → video model |
 | Low-VRAM world gen | `ai/splatkit_lowvram.py`, `ai/world_*.py` | Mickmumpitz's SplatKit World, quantized to fit 8 GB VRAM |
 | ComfyUI nodes | `comfy_nodes/` | Wan 2.2 Fun **5B** Camera support + CamTrol latent; Matrix-3D 5B LoRA loader |
 
 ## Models and licences
 
 All models download from Hugging Face with `setup_ai.py`; none are in this repo. Check each model card before commercial use:
-Wan, Z-Image and the Fun ControlNet are Apache 2.0; **Apple Depth Pro 2 is research-only** (apple-amlr); Krea 2 and the
+Wan, Z-Image and the Fun ControlNet are Apache 2.0; Open-Frame-gen Nano is MIT (its 400 KB weights download from GitHub on first use); **Apple Depth Pro 2 is research-only** (apple-amlr); Krea 2 and the
 SplatKit LoRAs have their own terms.
 
 ## Troubleshooting

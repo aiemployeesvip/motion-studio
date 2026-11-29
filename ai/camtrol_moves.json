@@ -1,0 +1,43 @@
+{
+  "about": "Every camera motion on the CamTrol project page (lifedecoder.github.io/CamTrol), plus a few common extras. A move is a list of segments played one after another; the parts inside a segment happen together. Primitive names: zoom_in/out (dolly forward/back), pan_left/right (turn), tilt_up/down, truck_left/right (slide sideways), pedestal_up/down (rise/sink), roll_cw/acw, rotate_cw/acw (orbit around the middle of the scene).",
+  "scales": [
+    {"id": "1", "label": "Scale I (small)", "k": 0.5},
+    {"id": "2", "label": "Scale II (medium)", "k": 1.0},
+    {"id": "3", "label": "Scale III (large)", "k": 1.6}
+  ],
+  "groups": [
+    {"name": "Basic camera trajectories", "moves": [
+      {"id": "zoom_in", "label": "Zoom In", "segments": [["zoom_in"]], "also": "push in dolly in forward closer"},
+      {"id": "zoom_out", "label": "Zoom Out", "segments": [["zoom_out"]], "also": "pull out dolly out back away"},
+      {"id": "pan_left", "label": "Pan Left", "segments": [["pan_left"]], "also": "turn left yaw"},
+      {"id": "pan_right", "label": "Pan Right", "segments": [["pan_right"]], "also": "turn right yaw"},
+      {"id": "tilt_up", "label": "Tilt Up", "segments": [["tilt_up"]], "also": "look up pitch"},
+      {"id": "tilt_down", "label": "Tilt Down", "segments": [["tilt_down"]], "also": "look down pitch"},
+      {"id": "truck_left", "label": "Truck Left", "segments": [["truck_left"]], "also": "slide left track left strafe"},
+      {"id": "truck_right", "label": "Truck Right", "segments": [["truck_right"]], "also": "slide right track right strafe"},
+      {"id": "pedestal_up", "label": "Pedestal Up", "segments": [["pedestal_up"]], "also": "rise boom up crane up elevate"},
+      {"id": "pedestal_down", "label": "Pedestal Down", "segments": [["pedestal_down"]], "also": "sink boom down crane down lower"},
+      {"id": "roll_cw", "label": "Roll CW", "segments": [["roll_cw"]], "also": "roll clockwise dutch"},
+      {"id": "roll_acw", "label": "Roll ACW", "segments": [["roll_acw"]], "also": "roll anticlockwise counterclockwise dutch"}
+    ]},
+    {"name": "Hybrid trajectories", "moves": [
+      {"id": "zoom_in_then_pedestal_up", "label": "Zoom In first, then Pedestal Up", "segments": [["zoom_in"], ["pedestal_up"]]},
+      {"id": "camtrol_five_way", "label": "Zoom Out + Pedestal Up + Truck Left + Tilt Down + Pan Right", "segments": [["zoom_out", "pedestal_up", "truck_left", "tilt_down", "pan_right"]]},
+      {"id": "zoom_in_tilt_up", "label": "Zoom In + Tilt Up", "segments": [["zoom_in", "tilt_up"]], "also": "reveal"},
+      {"id": "crane_up_tilt_down", "label": "Pedestal Up + Tilt Down", "segments": [["pedestal_up", "tilt_down"]], "also": "crane shot overhead"},
+      {"id": "zoom_in_pan_left", "label": "Zoom In + Pan Left", "segments": [["zoom_in", "pan_left"]]},
+      {"id": "zoom_in_pan_right", "label": "Zoom In + Pan Right", "segments": [["zoom_in", "pan_right"]]},
+      {"id": "truck_left_pan_right", "label": "Truck Left + Pan Right", "segments": [["truck_left", "pan_right"]], "also": "parallax arc"},
+      {"id": "truck_right_pan_left", "label": "Truck Right + Pan Left", "segments": [["truck_right", "pan_left"]], "also": "parallax arc"}
+    ]},
+    {"name": "Complex trajectories", "moves": [
+      {"id": "complex_1", "label": "Complex Trajectory I", "segments": [["zoom_in", "pan_left"], ["truck_right", "tilt_up"]], "also": "zoom in turning left, then slide right looking up"},
+      {"id": "complex_2", "label": "Complex Trajectory II", "segments": [["rotate_cw", "pedestal_up"]], "also": "rising orbit spiral"},
+      {"id": "complex_3", "label": "Complex Trajectory III", "segments": [["truck_left"], ["zoom_in", "roll_cw"], ["pan_right"]], "also": "slide, push in with a roll, turn"}
+    ]},
+    {"name": "3D rotation", "moves": [
+      {"id": "rotate_cw", "label": "Rotate Clockwise", "segments": [["rotate_cw"]], "also": "orbit arc around 360 turntable"},
+      {"id": "rotate_acw", "label": "Rotate Anticlockwise", "segments": [["rotate_acw"]], "also": "orbit arc around counterclockwise turntable"}
+    ]}
+  ]
+}

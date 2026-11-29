@@ -3,7 +3,7 @@ import { Stage, type Shot, type View, type StudioCamera } from './stage'
 import { Character, DEFAULT_CUES, loadSoundClip, type CharacterConfig, type CueAnim } from './character'
 import { ChatWindow } from './chat'
 import { audio } from './voice'
-import { Sequencer } from './sequencer'
+import { Sequencer, VIDEO_ROW } from './sequencer'
 import { ReadAlong, CAPTION_CHANNEL } from './captions'
 import { codesFor, cueLibrary, faceKeys, loadCues, onCuesChanged } from './cuelib'
 import { CueDesigner } from './cuedesigner'
@@ -78,6 +78,7 @@ function showCaption(ch: Character, text: string, dur: number, offset = 0) {
 }
 // sequencer playback: replay each recorded item on its character, joining mid-way when seeking
 seq.onPlayItem = (item, offset) => {
+  if (item.track === 'video') { showVideoAt(item.t + offset, true); return }
   const ch = cast.find(c => c.cfg.id === item.who.id)
   if (!ch) return
   const d = item.data as { buf?: AudioBuffer, text?: string, clip?: boolean, anim?: CueAnim, face?: any }
@@ -87,6 +88,7 @@ seq.onPlayItem = (item, offset) => {
   else if (item.track === 'face' && typeof d.face === 'string') ch.setFace(d.face, Math.max(0.3, item.d - offset))
 }
 seq.onStopAll = () => {
+  stage.videoBackground?.pause()
   for (const c of cast) c.stopAll()
   for (const [id, c] of playing) { const ch = cast.find(x => x.cfg.id === id); if (ch) setPlaying(ch, undefined); void c }
   readAlong.clear(); captionBus.postMessage({ type: 'clear' })
@@ -110,6 +112,57 @@ seq.onDropAnim = async (a, t, whoId) => {
     note(`${a.label} added to ${ch.cfg.name} at ${t.toFixed(2)}s — drag it to move, edges/Delete to edit, ▶ to play`, 'ok')
   }
   catch (e) { note(`Couldn't add ${a.label}: ${(e as Error).message}`, 'err') }
+}
+// ---------- 🎬 video on the sequencer: camera moves (or any video) behind the characters, frame by frame ----------
+const seqVideos = new Map<string, { el: HTMLVideoElement, fps: number }>()   // by url
+async function measureFps(el: HTMLVideoElement): Promise<number> {
+  // the browser doesn't say a video's frame rate: play a few frames muted and time them (requestVideoFrameCallback)
+  const rvfc = (el as any).requestVideoFrameCallback?.bind(el)
+  if (!rvfc) return 24
+  const times: number[] = []
+  await new Promise<void>((done) => {
+    const quit = window.setTimeout(done, 1500)
+    const each = (_: number, m: { mediaTime: number }) => { times.push(m.mediaTime); if (times.length >= 8) { clearTimeout(quit); done() } else rvfc(each) }
+    rvfc(each); el.play().catch(() => { clearTimeout(quit); done() })
+  })
+  el.pause(); el.currentTime = 0
+  const gaps = times.slice(1).map((t, i) => t - times[i]).filter(g => g > 0.004).sort((a, b) => a - b)
+  const g = gaps[0]   // presentation times are whole frames apart; a dropped frame only makes a gap longer
+  const fps = g ? 1 / g : 24
+  return [12, 15, 16, 23.976, 24, 25, 29.97, 30, 48, 50, 59.94, 60].reduce((b, f) => Math.abs(f - fps) < Math.abs(b - fps) ? f : b, 24)
+}
+async function loadSeqVideo(url: string, fpsKnown?: number) {
+  const had = seqVideos.get(url); if (had) return had
+  const el = document.createElement('video')
+  el.muted = true; el.playsInline = true; el.preload = 'auto'; el.crossOrigin = 'anonymous'; el.src = url
+  await new Promise<void>((ok, bad) => { el.onloadeddata = () => ok(); el.onerror = () => bad(new Error('the browser can\'t play that video')) })
+  el.addEventListener('seeked', () => stage.videoFrameChanged())
+  const v = { el, fps: fpsKnown || await measureFps(el) }
+  seqVideos.set(url, v); return v
+}
+const videoAt = (t: number) => seq.all.filter(i => i.track === 'video' && t >= i.t - 1e-6 && t < i.t + i.d).at(-1)
+seq.frameAt = (t) => { const it = videoAt(t); return it ? { fps: (it.data as { fps: number }).fps, start: it.t } : undefined }
+function showVideoAt(t: number, play = false) {
+  const it = videoAt(t)
+  const v = it && seqVideos.get((it.data as { url: string }).url)
+  if (!it || !v) { if (stage.videoBackground) { stage.videoBackground.pause(); stage.setVideoBackground(null) } return }
+  if (stage.videoBackground && stage.videoBackground !== v.el) stage.videoBackground.pause()
+  stage.setVideoBackground(v.el)
+  const n = Math.min(Math.floor((t - it.t) * v.fps + 1e-6), Math.floor(v.el.duration * v.fps) - 1)
+  v.el.currentTime = play ? Math.max(0, t - it.t) : (Math.max(0, n) + 0.5) / v.fps   // mid-frame lands exactly on that frame
+  if (play) v.el.play().catch(() => {}); else v.el.pause()
+}
+seq.onSeek = (t) => showVideoAt(t)
+seq.onDropVideo = async (src, t) => {
+  const isFile = src instanceof File
+  const url = isFile ? URL.createObjectURL(src) : src.url, name = src.name.replace(/\.[^.]+$/, '')
+  try {
+    const f = !isFile && url.startsWith('/api/bg/file?f=') ? await fetch(url.replace('/api/bg/file', '/api/bg/probe')).then(r => r.json()).catch(() => ({})) : {}
+    const v = await loadSeqVideo(url, f.fps || undefined)
+    seq.insert(VIDEO_ROW, 'video', name, t, v.el.duration, { url, fps: v.fps })
+    showVideoAt(t)
+    note(`🎬 ${name} on the timeline at ${t.toFixed(2)}s (${v.fps} fps) — ⏮ / ⏭ or , and . step one frame`, 'ok')
+  } catch (e) { note(`Couldn't use that video: ${(e as Error).message}`, 'err') }
 }
 seq.onSeekLabel = (label) => { ui.search.value = label.replace(/ \d+$/, ''); selIndex = 0; renderList() }
 const cast: Character[] = []
@@ -1008,7 +1061,7 @@ window.setInterval(() => {
 // ---------- cameras dropped in the scene ----------
 const cams = { list: $('camList'), show: $<HTMLInputElement>('camShow') }
 let cameras: StudioCamera[] = Array.isArray(prefs.cameras) ? prefs.cameras : []
-let camSel = '', dropping = false, lookingAt = ''
+let camSel = '', dropping = false, lookingAt = '', camMoveOpen = ''
 function saveCams() { prefs.cameras = cameras; savePrefs() }
 function drawCams() { stage.setCameraMarkers(cameras.filter(c => c.id !== lookingAt), camSel) }
 function renderCams() {
@@ -1016,9 +1069,12 @@ function renderCams() {
   cameras.forEach((c, i) => {
     const li = document.createElement('li')
     li.className = c.id === camSel ? 'on' : ''
-    li.innerHTML = `<span class="nm" title="Double-click to rename">${i + 1}. ${c.name.replace(/</g, '&lt;')}</span><button class="ghost" data-a="look" title="Look through this camera">👁</button><button class="ghost" data-a="here" title="Move this camera to the view you're looking through now">⤓</button><button class="ghost" data-a="del" title="Delete this camera">✕</button>`
+    li.innerHTML = `<span class="nm" title="Double-click to rename">${i + 1}. ${c.name.replace(/</g, '&lt;')}</span><button class="ghost" data-a="look" title="Look through this camera">👁</button><button class="ghost${camMoveOpen === c.id ? ' on' : ''}" data-a="move" title="Camera move from this camera (CamTrol + Z-Image + Nano)">🎥</button><button class="ghost" data-a="here" title="Move this camera to the view you're looking through now">⤓</button><button class="ghost" data-a="del" title="Delete this camera">✕</button>`
+    if (camMoveOpen === c.id) li.append(camMovePanel(c))
     li.onclick = (e) => {
+      if ((e.target as HTMLElement).closest('.cam-move')) return
       const a = (e.target as HTMLElement).dataset.a
+      if (a === 'move') { camMoveOpen = camMoveOpen === c.id ? '' : c.id; renderCams(); return }
       if (a === 'del') { cameras = cameras.filter(x => x.id !== c.id); if (camSel === c.id) camSel = ''; saveCams(); renderCams(); drawCams(); return }
       if (a === 'here') { Object.assign(c, stage.viewAsCamera()); camSel = c.id; lookingAt = c.id; saveCams(); renderCams(); drawCams(); note(`${c.name} moved to this view`, 'ok'); return }
       lookThrough(c)
@@ -1031,6 +1087,39 @@ function renderCams() {
     }
     cams.list.appendChild(li)
   })
+}
+// 🎥 a camera move from a saved camera: the same pipeline as Create background ③ (Depth Pro 2 point cloud ->
+// Z-Image Turbo paints only the last view -> Open-Frame-gen Nano makes the frames between), picked from a dropdown.
+// The finished clip goes onto the sequencer's video row at the playhead.
+function camMovePanel(c: StudioCamera) {
+  const box = document.createElement('div'); box.className = 'cam-move'
+  const groups = new Map<string, CamMove[]>()
+  for (const m of cbgMoves) groups.set(m.group, [...(groups.get(m.group) ?? []), m])
+  const opts = [...groups].map(([g, ms]) => `<optgroup label="${g}">${ms.map(m => `<option value="${m.id}"${m.id === (c as any).move ? ' selected' : ''}>${m.label.replace(/</g, '&lt;')}</option>`).join('')}</optgroup>`).join('')
+  box.innerHTML = `<select class="cm-move" title="Camera motion">${opts || '<option value="pan_left">Pan Left</option>'}<option value="__own">✏️ Your own…</option></select>
+    <input class="cm-own" type="text" placeholder="e.g. zoom in then pan left + tilt up" hidden />
+    <div class="row gap"><select class="cm-scale" title="How far the camera goes"><option value="0.5">Small</option><option value="1" selected>Medium</option><option value="1.6">Large</option></select>
+    <select class="cm-secs" title="Length"><option value="3">3 s</option><option value="4" selected>4 s</option><option value="6">6 s</option><option value="8">8 s</option></select>
+    <button class="primary cm-go">Make move</button></div>
+    <p class="hint">~2 min on an 8 GB GPU. The clip lands on the sequencer's 🎬 Video row at the playhead.</p>`
+  const sel = box.querySelector<HTMLSelectElement>('.cm-move')!, own = box.querySelector<HTMLInputElement>('.cm-own')!
+  sel.onchange = () => { own.hidden = sel.value !== '__own'; (c as any).move = sel.value; saveCams(); if (!own.hidden) own.focus() }
+  own.onkeydown = (e) => e.stopPropagation()
+  box.querySelector<HTMLButtonElement>('.cm-go')!.onclick = async () => {
+    const move = sel.value === '__own' ? own.value.trim() : sel.value
+    if (!move) return note('Write the camera motion first, e.g. zoom in then pan left', 'err')
+    if (sel.value === '__own' && !customOk(move)) return note('Use words like zoom in, pan left, tilt up, truck right, pedestal up, roll cw, rotate cw, joined with "then" or "+"', 'err')
+    lookThrough(c)
+    for (let i = 0; i < 40 && (stage as any).tween; i++) await new Promise(r => setTimeout(r, 50))   // let the view settle on the camera
+    stage.backdrop.depth = false; stage.setDepth(null)
+    const cap = stage.captureBackdropView(1280)
+    if (!cap) return note('This camera needs the backdrop in view (not Ortho or Flat)', 'err')
+    cbgToSeq = seq.time
+    cbgStart('/api/bg/move', { image: cap.image.split(',')[1], move, engine: 'fast', prompt: $<HTMLTextAreaElement>('cbgPrompt').value,
+      scale: box.querySelector<HTMLSelectElement>('.cm-scale')!.value, seconds: box.querySelector<HTMLSelectElement>('.cm-secs')!.value })
+    note(`🎥 Making ${sel.selectedOptions[0]?.textContent === '✏️ Your own…' ? move : sel.selectedOptions[0]?.textContent} from ${c.name}… (progress in Backdrop → Create background)`, 'ok')
+  }
+  return box
 }
 function lookThrough(c: StudioCamera) {
   camSel = c.id; lookingAt = c.id
@@ -1166,14 +1255,58 @@ $('bdGo').onclick = async () => {
   msg.textContent = `✓ made in ${r.seconds}s — it's your backdrop now (Shift+Space to frame it)`
 }
 // ---------- 🪄 Create background: picture -> 2K 360° panorama -> camera move (CamTrol + Wan 1.3B) ----------
-let cbgMove = 'pan_left'
-$('cbgMove').addEventListener('click', (e) => {
-  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-move]'); if (!b) return
-  cbgMove = b.dataset.move!; $('cbgMove').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b))
+// every CamTrol camera motion (ai/camtrol_moves.json): type to search, ↑/↓ + Enter to pick, or type your own
+// ("zoom in then pan left + tilt up": "then" = one after another, "+" / "and" = together)
+type CamMove = { id: string, label: string, also?: string, group: string }
+let cbgMove = prefs.cbgMove || 'pan_left', cbgMoveLabel = prefs.cbgMoveLabel || 'Pan Left', cbgMoves: CamMove[] = [], cbgAct = 0
+const PRIMS = ['zoom in', 'zoom out', 'pan left', 'pan right', 'tilt up', 'tilt down', 'truck left', 'truck right', 'pedestal up', 'pedestal down',
+  'roll cw', 'roll acw', 'rotate cw', 'rotate acw', 'push in', 'pull out', 'crane up', 'crane down', 'slide left', 'slide right', 'arc left', 'arc right', 'orbit left', 'orbit right']
+const customOk = (q: string) => q.toLowerCase().split(/\s*(?:\bthen\b|>|->|→)\s*/).every(part =>
+  part.split(/\s*(?:\+|,|&|\band\b)\s*/).every(bit => !bit.trim() || PRIMS.includes(bit.trim().replace(/\s+/g, ' '))))
+const cbgSearch = $<HTMLInputElement>('cbgMoveSearch'), cbgList = $('cbgMoveList')
+fetch('/api/bg/motions').then(r => r.json()).then(c => {
+  cbgMoves = (c.groups as any[]).flatMap(g => g.moves.map((m: any) => ({ id: m.id, label: m.label, also: m.also, group: g.name })))
+  if (camMoveOpen) renderCams()
+}).catch(() => {})
+function cbgPicked(id: string, label: string) {
+  cbgMove = id; cbgMoveLabel = label; prefs.cbgMove = id; prefs.cbgMoveLabel = label; savePrefs()
+  $('cbgMovePicked').innerHTML = `Camera motion: <b>${label.replace(/[<&]/g, '')}</b>`
+  cbgSearch.value = ''; cbgList.hidden = true; cbgSearch.blur()
+}
+function cbgRender() {
+  const q = cbgSearch.value.trim().toLowerCase()
+  const words = q.split(/\s+/).filter(Boolean)
+  const hits = cbgMoves.filter(m => words.every(w => `${m.label} ${m.also || ''} ${m.group}`.toLowerCase().includes(w)))
+  const custom = q && !hits.some(m => m.label.toLowerCase() === q) && customOk(q) ? [{ id: q, label: q, group: 'Your own motion' }] : []
+  const rows = [...custom, ...hits]; cbgAct = Math.min(cbgAct, Math.max(0, rows.length - 1))
+  let html = '', grp = ''
+  rows.forEach((m, i) => {
+    if (m.group !== grp) { grp = m.group; html += `<div class="grp">${grp}</div>` }
+    html += `<div class="opt${i === cbgAct ? ' act' : ''}" data-i="${i}" role="option">${m.label.replace(/[<&]/g, '')}${m.id === cbgMove ? '<small>✓ picked</small>' : ''}</div>`
+  })
+  cbgList.innerHTML = html || `<div class="empty">No motion called that. Try words like zoom in, pan left, tilt up, truck right, pedestal up, roll cw, rotate cw, joined with "then" or "+".</div>`
+  cbgList.hidden = false
+  ;(cbgList as any)._rows = rows
+  cbgList.querySelector('.act')?.scrollIntoView({ block: 'nearest' })
+}
+cbgSearch.addEventListener('focus', cbgRender)
+cbgSearch.addEventListener('input', () => { cbgAct = 0; cbgRender() })
+cbgSearch.addEventListener('keydown', (e) => {
+  const rows = (cbgList as any)._rows as CamMove[] | undefined
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { cbgAct += e.key === 'ArrowDown' ? 1 : -1; cbgAct = Math.max(0, cbgAct); cbgRender(); e.preventDefault() }
+  else if (e.key === 'Enter' && rows?.[cbgAct]) { cbgPicked(rows[cbgAct].id, rows[cbgAct].label); e.preventDefault() }
+  else if (e.key === 'Escape') { cbgList.hidden = true; cbgSearch.blur() }
+  e.stopPropagation()   // typing here mustn't trigger the studio's shortcuts
 })
+cbgList.addEventListener('mousedown', (e) => {
+  const o = (e.target as HTMLElement).closest<HTMLElement>('.opt'); if (!o) return
+  const m = ((cbgList as any)._rows as CamMove[])[Number(o.dataset.i)]; e.preventDefault(); cbgPicked(m.id, m.label)
+})
+cbgSearch.addEventListener('blur', () => window.setTimeout(() => { cbgList.hidden = true }, 150))
+$('cbgMovePicked').innerHTML = `Camera motion: <b>${cbgMoveLabel.replace(/[<&]/g, '')}</b>`
 async function cbgStart(path: string, body: Record<string, unknown>) {
   const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json()).catch(e => ({ error: String(e) }))
-  if (r.error) { note(r.error, 'err'); return }
+  if (r.error) { note(r.error, 'err'); cbgToSeq = null; return }
   cbgMine = true; cbgPoll()
 }
 $('cbgImage').onclick = () => cbgStart('/api/bg/image', { prompt: $<HTMLTextAreaElement>('cbgPrompt').value })
@@ -1185,13 +1318,20 @@ $('cbgGo').onclick = () => {
   stage.backdrop.depth = false; stage.setDepth(null)
   const cap = stage.captureBackdropView(1280)
   if (!cap) return note('Put the backdrop in view first (not Ortho or Flat), framed the way you want the shot', 'err')
-  cbgStart('/api/bg/move', { image: cap.image.split(',')[1], move: cbgMove, prompt: $<HTMLTextAreaElement>('cbgPrompt').value })
+  cbgStart('/api/bg/move', { image: cap.image.split(',')[1], move: cbgMove, prompt: $<HTMLTextAreaElement>('cbgPrompt').value,
+    scale: $<HTMLSelectElement>('cbgScale').value, seconds: $<HTMLSelectElement>('cbgSeconds').value, engine: $<HTMLSelectElement>('cbgEngine').value })
 }
-let cbgTimer = 0, cbgSeen = '', cbgMine = false   // only apply results of jobs started from this page
+let cbgTimer = 0, cbgSeen = '', cbgMine = false, cbgToSeq: number | null = null   // a 🎥 camera's move: put the clip on the sequencer here   // only apply results of jobs started from this page
 async function cbgClips() {
   const r = await fetch('/api/bg/moves').then(r => r.json()).catch(() => ({ items: [] }))
-  $('cbgClips').innerHTML = (r.items as string[]).slice(0, 4).map(f => `<video src="/api/bg/file?f=${encodeURIComponent(f)}" controls loop muted playsinline title="${f.replace(/"/g, '')}"></video>`).join('')
+  $('cbgClips').innerHTML = (r.items as string[]).slice(0, 4).map(f => `<video src="/api/bg/file?f=${encodeURIComponent(f)}" data-name="${f.replace(/"/g, '')}" draggable="true" controls loop muted playsinline title="${f.replace(/"/g, '')} · drag onto the sequencer"></video>`).join('')
 }
+// drag a finished camera move onto the sequencer's timeline
+$('cbgClips').addEventListener('dragstart', (e) => {
+  const v = (e.target as HTMLElement).closest<HTMLVideoElement>('video'); if (!v || !e.dataTransfer) return
+  e.dataTransfer.setData('application/x-motion-video', JSON.stringify({ url: v.getAttribute('src'), name: v.dataset.name || 'camera move' }))
+  e.dataTransfer.effectAllowed = 'copy'
+})
 async function cbgPoll() {
   clearTimeout(cbgTimer)
   const j = await fetch('/api/bg/job').then(r => r.json()).catch(() => ({ none: true }))
@@ -1206,12 +1346,15 @@ async function cbgPoll() {
     cbgTimer = window.setTimeout(cbgPoll, 2000); return
   }
   const key = `${j.started}`
-  if (j.error) { box.textContent = `✗ ${j.title} stopped: ${j.error}`; return }
+  if (j.error) { box.textContent = `✗ ${j.title} stopped: ${j.error}`; if (cbgMine) note(`Camera move stopped: ${j.error}`, 'err'); cbgToSeq = null; return }
   box.textContent = `✓ ${j.title.replace('Making', 'Made')} in ${j.seconds ?? '?'}s`
   if (cbgSeen === key || !cbgMine) return
   cbgSeen = key; cbgMine = false
   if (j.backdrop) { await listBackdrops(); await setBackdropImage(j.backdrop) }
-  if (j.video) cbgClips()
+  if (j.video) {
+    cbgClips()
+    if (cbgToSeq != null) { const at = cbgToSeq; cbgToSeq = null; seq.onDropVideo?.({ url: `/api/bg/file?f=${encodeURIComponent(j.video)}`, name: j.video }, at) }
+  }
 }
 $('cbg').addEventListener('toggle', () => { if (($('cbg') as HTMLDetailsElement).open) { cbgPoll(); cbgClips() } })
 
@@ -1380,6 +1523,7 @@ window.addEventListener('keydown', (e) => {
   if (k === 'Enter') { shown[selIndex] && playAnim(shown[selIndex]); e.preventDefault(); return }
   if (k === ' ' && e.shiftKey) { arrangeForRecording(); e.preventDefault(); return }
   if ((k === 'Delete' || k === 'Backspace') && seqFocused && seq.hasSelection) { seq.deleteSelected(); e.preventDefault(); return }
+  if ((k === ',' || k === '.') && !e.ctrlKey && !e.metaKey && !e.altKey) { seq.stepFrame(k === ',' ? -1 : 1); e.preventDefault(); return }
   if (k === ' ') {
     if (seqFocused) { if (seq.playing) seq.stop(); else seq.play() }
     else ui.play.click()

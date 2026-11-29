@@ -341,3 +341,33 @@ input[type=text], input[type=password], textarea { background: var(--panel2); bo
 .cbg button.ghost { width: 100%; margin-top: 4px; }
 #cbgClips video { width: 100%; border-radius: 6px; margin-top: 6px; }
 #cbgJob progress { width: 100%; }
+
+/* Create background: searchable list of every CamTrol camera motion */
+.cbg-motion { position: relative; }
+.cbg-motion input { width: 100%; box-sizing: border-box; }
+.cbg-movelist { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 2px); max-height: 300px; overflow: auto; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 4px; box-shadow: 0 8px 24px #0008; }
+.cbg-movelist .grp { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; opacity: .6; padding: 6px 8px 2px; }
+.cbg-movelist .opt { padding: 5px 8px; border-radius: 6px; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; }
+.cbg-movelist .opt small { opacity: .55; white-space: nowrap; }
+.cbg-movelist .opt.act, .cbg-movelist .opt:hover { background: #3a2433; color: var(--accent2); }
+.cbg-movelist .empty { padding: 8px; opacity: .7; }
+.cbg-opts { flex-wrap: wrap; font-size: 12px; margin: 4px 0; }
+.cbg-opts select { max-width: 100%; }
+/* sequencer: the 🎬 video row (camera moves and any video, frame by frame) */
+.seq-who.video { height: 35px; grid-template-rows: auto; }
+.seq-lane.video { height: 34px; border-bottom: 1px solid var(--line); }
+.seq-lane.video:first-child { margin-top: 0; }
+.seq-block.video { background: repeating-linear-gradient(90deg, #2a4a63 0 7px, #25405a 7px 14px); color: #d8efff; border: 1px solid #4f86b3; font-size: 11px; }
+#cbgClips video { cursor: grab; }
+.cbg-opts label { display: flex; align-items: center; gap: 4px; }
+.cbg-opts label:last-child { flex: 1 1 100%; }
+.cbg-opts label:last-child select { flex: 1; width: 0; }
+/* 🎥 camera move panel under a saved camera */
+.camlist .cam-move { flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; padding: 8px; margin-top: 4px; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; cursor: default; }
+.camlist .cam-move select, .camlist .cam-move input { width: 100%; box-sizing: border-box; }
+.camlist .cam-move .row select { width: auto; flex: 1; }
+.camlist .cam-move .hint { margin: 0; }
+.camlist button.on { border-color: var(--accent); color: var(--accent2); }
+.camlist li { flex-wrap: wrap; }
+.camlist li > button { flex: 0 0 auto; width: auto; }
+.camlist .cam-move .row select { min-width: 82px; }

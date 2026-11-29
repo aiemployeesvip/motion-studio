@@ -16,7 +16,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path'
 import { homedir } from 'node:os'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { execFile, spawn } from 'node:child_process'
+import { execFile, spawn, spawnSync } from 'node:child_process'
 
 // app data: %APPDATA%\ai-staff (Windows), ~/Library/Application Support/ai-staff (macOS), ~/.local/share/ai-staff (Linux)
 const DATA = process.env.MOTION_STUDIO_DATA || (process.platform === 'win32' ? join(process.env.APPDATA || join(homedir(), 'AppData', 'Roaming'), 'ai-staff')
@@ -499,6 +499,16 @@ function studioApi(): Plugin {
               if (!f || !existsSync(f)) return json(res, { error: 'missing' }, 404)
               res.writeHead(200, { 'content-type': 'video/mp4', 'content-length': statSync(f).size }); return createReadStream(f).pipe(res)
             }
+            if (req.method === 'GET' && path === '/api/bg/probe') {   // a clip's real frame rate, for frame-by-frame stepping
+              const f = inside(MOVES, decodeURIComponent(url.searchParams.get('f') || ''))
+              if (!f || !existsSync(f)) return json(res, { error: 'missing' }, 404)
+              const r = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=r_frame_rate', '-of', 'csv=p=0', f], { encoding: 'utf8' })
+              const [n, d] = String(r.stdout || '').trim().split('/').map(Number)
+              return json(res, { fps: n && d ? Math.round(n / d * 1000) / 1000 : null })
+            }
+            if (req.method === 'GET' && path === '/api/bg/motions') {   // every CamTrol camera motion (ai/camtrol_moves.json)
+              return json(res, JSON.parse(readFileSync(join(AI_DIR, 'camtrol_moves.json'), 'utf8')))
+            }
             if (req.method === 'GET' && path === '/api/bg/moves') {
               mkdirSync(MOVES, { recursive: true })
               return json(res, { items: readdirSync(MOVES).filter(f => f.endsWith('.mp4')).sort().reverse().slice(0, 12) })
@@ -520,11 +530,15 @@ function studioApi(): Plugin {
               title = 'Making the 360° panorama'; result = { backdrop: name }
             } else if (path === '/api/bg/move') {
               if (!b.image) return json(res, { error: 'Frame a shot of the backdrop first' }, 400)
-              const move = ['pan_left', 'pan_right', 'push_in'].includes(b.move) ? b.move : 'pan_left'
+              // a catalog id or words like "zoom in then pan left" (create_background.py checks it)
+              const move = String(b.move || 'pan_left').replace(/[^\w ,+&>→.-]/g, ' ').trim().slice(0, 120) || 'pan_left'
+              const engine = b.engine === 'wan' ? 'wan' : 'fast'
+              const scale = Math.min(2, Math.max(0.25, Number(b.scale) || 1)), seconds = Math.min(10, Math.max(2, Number(b.seconds) || 4))
               mkdirSync(MOVES, { recursive: true })
               const view = join(MOVES, `.view-${Date.now()}.png`); writeFileSync(view, Buffer.from(String(b.image), 'base64'))
-              const out = `${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')} ${move}.mp4`
-              args = ['move', view, join(MOVES, out), '--move', move, '--prompt', String(b.prompt || '')]; title = 'Making the camera move'; result = { video: out }
+              const out = `${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')} ${move.replace(/[^\w]+/g, ' ').trim().slice(0, 40)}.mp4`
+              args = ['move', view, join(MOVES, out), '--move', move, '--engine', engine, '--scale', String(scale), '--seconds', String(seconds), '--prompt', String(b.prompt || '')]
+              title = 'Making the camera move'; result = { video: out }
             } else return json(res, { error: 'not found' }, 404)
             await freeAllVramForRoom()
             const rp = await pidOnPort(8093); if (rp) { try { process.kill(rp) } catch {} }   // the depth server would hold VRAM

@@ -2,7 +2,11 @@
 
   create_background.py image  OUT.png  --prompt "a cozy pink bedroom"            Z-Image Turbo, ~30 s
   create_background.py pano   IMAGE OUT_PANO.png --room ROOM.json [--hfov 70]    2K 360 panorama + room box, ~3-6 min
-  create_background.py move   VIEW.png OUT.mp4 --move pan_left|pan_right|push_in  upscale + CamTrol + Wan 1.3B, ~5-10 min
+  create_background.py move   VIEW.png OUT.mp4 --move MOVE [--scale 1] [--seconds 4] [--engine fast|wan]
+      fast (default, ~1-2 min): any CamTrol motion (camtrol_moves.json, or words like "zoom in then pan left").
+            Depth Pro 2 point cloud -> render the camera's LAST view -> Z-Image Turbo paints only what's new there ->
+            keyframes from both pictures -> Open-Frame-gen Nano makes the in-between frames (frame_gen.py) -> 24 fps
+      wan  (~5-10 min): truck_left / truck_right / zoom_in through Wan 2.1 Fun 1.3B (the older, slower way)
 
 Prints "STEP i/n: what" lines while it works and one "RESULT {json}" line at the end. Needs ComfyUI on :8188.
 The camera move is the winner of our tests: the framed view is upscaled (RealESRGAN x2, then a light Z-Image Turbo
@@ -119,6 +123,20 @@ def cmd_pano(a):
 
 
 def cmd_move(a):
+    try:
+        if a.engine == 'fast':
+            return cmd_move_fast(a)
+        return cmd_move_wan(a)
+    finally:
+        if os.path.basename(a.view).startswith('.view-'):   # the studio's temporary copy of the framed shot
+            try: os.remove(a.view)
+            except OSError: pass
+
+
+def cmd_move_wan(a):
+    a.move = {'truck_left': 'pan_left', 'truck_right': 'pan_right', 'zoom_in': 'push_in'}.get(a.move, a.move)
+    if a.move not in ('pan_left', 'pan_right', 'push_in'):
+        raise SystemExit(json.dumps({'ok': False, 'error': 'The Wan engine only does Truck Left, Truck Right and Zoom In. Use Fast for the rest.'}))
     t0 = time.time(); tmp = tempfile.mkdtemp(prefix='createbg_')
     n = 5 if a.move != 'push_in' else 4
     view = Image.open(a.view).convert('RGB')
@@ -154,10 +172,41 @@ def cmd_move(a):
     done(ok=True, file=a.out, seconds=round(time.time() - t0))
 
 
+def cmd_move_fast(a):
+    """The camera's last view is the only picture Z-Image paints; Nano makes the frames in between."""
+    t0 = time.time(); tmp = tempfile.mkdtemp(prefix='createbg_'); n = 6
+    FW, FH = 1280, 720
+    fps, every, passes = 24, 4, 2                         # keyframe every 4th frame, Nano fills 3 between each (2 passes)
+    frames = int(round(a.seconds * fps / every)) * every + 1
+    view = ImageOps.fit(Image.open(a.view).convert('RGB'), (FW, FH), Image.LANCZOS)
+    step(1, n, 'Sharpening the shot (RealESRGAN x2 + a light Z-Image Turbo detail pass)')
+    up = zimage('sharp detailed photo, crisp textures, same scene', FW, FH, seed=3, image=esrgan_x2(view), denoise=0.25)
+    shot = os.path.join(tmp, 'shot.png'); up.resize((FW, FH), Image.LANCZOS).save(shot)
+    work = os.path.join(tmp, 'work')
+    step(2, n, 'Measuring the room in 3D and moving the camera to its last spot (Depth Pro 2)')
+    sh([PY, os.path.join(AI, 'camtrol_path.py'), 'end', shot, work, '--move', a.move, '--scale', str(a.scale)])
+    step(3, n, 'Painting what the camera discovers in its last view (Z-Image Turbo)')
+    end = os.path.join(work, 'end.png')
+    sh([PY, os.path.join(AI, 'zimage_inpaint.py'), os.path.join(work, 'end_raw.png'), os.path.join(work, 'end_mask.png'), end,
+        '--prompt', (a.prompt + ', ' if a.prompt else '') + 'the same place, continuing naturally, photoreal, highly detailed'])
+    step(4, n, f'Rendering {frames // every + 1} keyframes from both pictures')
+    keys = os.path.join(tmp, 'keys')
+    sh([PY, os.path.join(AI, 'camtrol_path.py'), 'keys', shot, end, keys, '--work', work, '--frames', str(frames), '--every', str(every)])
+    step(5, n, 'Making the in-between frames (Open-Frame-gen Nano)')
+    allf = os.path.join(tmp, 'frames')
+    sh([PY, os.path.join(AI, 'frame_gen.py'), keys, allf, '--passes', str(passes)])
+    step(6, n, 'Saving the clip')
+    sh(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(fps), '-i', os.path.join(allf, 'f%03d.png'),
+        '-c:v', 'libx264', '-crf', '18', '-pix_fmt', 'yuv420p', a.out])
+    shutil.rmtree(tmp, ignore_errors=True)
+    done(ok=True, file=a.out, frames=frames, fps=fps, seconds=round(time.time() - t0))
+
+
 ap = argparse.ArgumentParser()
 sub = ap.add_subparsers(dest='cmd', required=True)
 p = sub.add_parser('image'); p.add_argument('out'); p.add_argument('--prompt', required=True); p.add_argument('--seed', type=int, default=1)
 p = sub.add_parser('pano'); p.add_argument('image'); p.add_argument('out'); p.add_argument('--room', default=''); p.add_argument('--hfov', type=float, default=70); p.add_argument('--prompt', default='')
-p = sub.add_parser('move'); p.add_argument('view'); p.add_argument('out'); p.add_argument('--move', default='pan_left', choices=['pan_left', 'pan_right', 'push_in']); p.add_argument('--prompt', default='')
+p = sub.add_parser('move'); p.add_argument('view'); p.add_argument('out'); p.add_argument('--move', default='pan_left'); p.add_argument('--prompt', default='')
+p.add_argument('--engine', default='fast', choices=['fast', 'wan']); p.add_argument('--scale', type=float, default=1.0); p.add_argument('--seconds', type=float, default=4.0)
 a = ap.parse_args()
 {'image': cmd_image, 'pano': cmd_pano, 'move': cmd_move}[a.cmd](a)

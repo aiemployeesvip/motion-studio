@@ -2,7 +2,7 @@
 // and everything placed in it (characters now; environments / generated meshes later go in `world`).
 import {
   Clock, Color, DirectionalLight, Group, GridHelper, HemisphereLight, LineBasicMaterial, BufferGeometry, Line,
-  MOUSE, Object3D, Float32BufferAttribute, UVMapping, BackSide, AlwaysStencilFunc, EqualStencilFunc, ReplaceStencilOp, KeepStencilOp, BoxGeometry, CylinderGeometry, Quaternion, WebGLRenderTarget, FloatType, UnsignedByteType, ShaderMaterial, Matrix4, Raycaster, Vector2, Texture, TextureLoader, Mesh, MeshBasicMaterial, PlaneGeometry, DoubleSide, EdgesGeometry, LineSegments, OrthographicCamera, PerspectiveCamera, Scene, SRGBColorSpace, Spherical, Vector3, WebGLRenderer, Box3,
+  MOUSE, Object3D, VideoTexture, Float32BufferAttribute, UVMapping, BackSide, AlwaysStencilFunc, EqualStencilFunc, ReplaceStencilOp, KeepStencilOp, BoxGeometry, CylinderGeometry, Quaternion, WebGLRenderTarget, FloatType, UnsignedByteType, ShaderMaterial, Matrix4, Raycaster, Vector2, Texture, TextureLoader, Mesh, MeshBasicMaterial, PlaneGeometry, DoubleSide, EdgesGeometry, LineSegments, OrthographicCamera, PerspectiveCamera, Scene, SRGBColorSpace, Spherical, Vector3, WebGLRenderer, Box3,
 } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GroundedSkybox } from 'three/examples/jsm/objects/GroundedSkybox.js'
@@ -365,6 +365,7 @@ export class Stage {
 
   /** Backdrop image fills the view like CSS background-size: cover (no stretching). */
   private fitBackground() {
+    if (this.videoTex) { this.fitVideo(); return }
     const t = this.bgTexture
     const img = t?.image as { width: number, height: number } | undefined
     if (!t || !img?.width) return
@@ -632,12 +633,14 @@ export class Stage {
    * background; outside the picture stays transparent). This is what the depth is made from.
    */
   captureBackdropView(maxW = 1280) {
-    if (!this.backdropMesh?.visible || this.isOrtho) return null
+    // whatever shows the set: the standing picture, the 360° panorama (dome or room box) or the 3D photo room
+    const keep = [this.backdropMesh, this.depthRoom, this.floorCard].filter(o => o?.visible) as Object3D[]
+    if (this.isOrtho || !(keep.length || this.panoSky?.visible || this.panoBox?.visible)) return null
     const cam = this.persp
     const cw = this.renderer.domElement.width, ch = this.renderer.domElement.height
     const w = Math.min(maxW, cw), h = Math.max(16, Math.round(w * ch / cw))
     const hidden: Object3D[] = []
-    for (const o of this.world.children) if (o !== this.backdropMesh && o.visible) { o.visible = false; hidden.push(o) }
+    for (const o of this.world.children) if (!keep.includes(o) && o.visible) { o.visible = false; hidden.push(o) }
     const others = [this.helpers, this.camGroup, this.floorMesh, this.portalMesh].filter(Boolean) as Object3D[]
     const was = others.map(o => o.visible); others.forEach(o => { o.visible = false })
     const bg = this.scene.background; this.scene.background = null
@@ -1199,7 +1202,34 @@ export class Stage {
     this.applyBackdrop()
   }
 
+  private videoTex: VideoTexture | null = null
+  /** A video (a camera move from the sequencer) filling the view behind the characters; null puts the backdrop back. */
+  setVideoBackground(el: HTMLVideoElement | null) {
+    if (el && this.videoTex?.image === el) return
+    this.videoTex?.dispose(); this.videoTex = null
+    if (el) { const t = new VideoTexture(el); t.colorSpace = SRGBColorSpace; this.videoTex = t }
+    this.applyBackdrop()
+  }
+  /** The video's current frame changed while paused (a seek): show it. */
+  videoFrameChanged() { if (this.videoTex) this.videoTex.needsUpdate = true }
+  get videoBackground() { return this.videoTex?.image as HTMLVideoElement | undefined }
+  private applyVideo() {
+    const t = this.videoTex!
+    for (const o of [this.backdropMesh, this.floorMesh, this.panoSky, this.panoBox, this.depthRoom, this.floorCard]) if (o) o.visible = false
+    this.helpers.visible = false
+    this.scene.background = t
+    this.fitVideo()
+  }
+  private fitVideo() {
+    const t = this.videoTex, el = t?.image as HTMLVideoElement | undefined
+    if (!t || !el?.videoWidth) return
+    const view = this.host.clientWidth / Math.max(1, this.host.clientHeight), pic = el.videoWidth / el.videoHeight
+    if (pic > view) { t.repeat.set(view / pic, 1); t.offset.set((1 - view / pic) / 2, 0) }   // cover: fill the view, crop the rest
+    else { t.repeat.set(1, pic / view); t.offset.set(0, (1 - pic / view) / 2) }
+  }
+
   private applyBackdrop() {
+    if (this.videoTex) { this.applyVideo(); return }
     const t = this.bgTexture
     const img = t?.image as { width: number, height: number } | undefined
     const flat = this.backdrop.flat && t

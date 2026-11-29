@@ -3,8 +3,10 @@
 //   • Performances are RECORDED as they happen (with the real audio), starting at the playhead.
 //   • ▶ Play replays from the playhead · ■ Stop silences everyone and freezes the playhead.
 //   • Click / drag anywhere on the ruler or lanes to move the playhead there (while playing it jumps).
+//   • 🎬 Video row: drop a camera-move clip (or any video file) on the timeline. It plays behind the characters,
+//     in step with everything else, and ⏮ / ⏭ (or , and .) step through it one frame at a time.
 
-export type Track = 'words' | 'motion' | 'face'
+export type Track = 'words' | 'motion' | 'face' | 'video'
 export interface Who { id: string, name: string, color: string }
 
 export interface SeqItem {
@@ -17,6 +19,7 @@ export interface SeqItem {
 }
 
 const TRACKS: Track[] = ['words', 'motion', 'face']
+export const VIDEO_ROW: Who = { id: '__video', name: '🎬 Video', color: '#7ac7ff' }
 type Mode = 'idle' | 'rec' | 'play'
 
 export class Sequencer {
@@ -28,7 +31,7 @@ export class Sequencer {
   private headEl: HTMLElement
   private timeEl: HTMLElement
   private playBtn: HTMLButtonElement
-  private rows = new Map<string, { label: HTMLElement, lanes: Record<Track, HTMLElement> }>()
+  private rows = new Map<string, { label: HTMLElement, lanes: Partial<Record<Track, HTMLElement>> }>()
   private items: SeqItem[] = []
   private mode: Mode = 'idle'
   private head = 0            // playhead (s) while idle
@@ -48,6 +51,12 @@ export class Sequencer {
   onSeekLabel?: (label: string) => void
   /** An animation was dragged in from the library: at time t, onto a character's row (or none = selected). */
   onDropAnim?: (anim: { id: string, type: string, label: string }, t: number, whoId?: string) => void
+  /** A video was dropped on the timeline at time t: a clip from the studio ({url, name}) or a file from the computer. */
+  onDropVideo?: (v: { url: string, name: string } | File, t: number) => void
+  /** The playhead moved while stopped (scrubbing, frame steps). */
+  onSeek?: (t: number) => void
+  /** The video under the playhead, if any: its frame rate and where it starts (for frame stepping). */
+  frameAt?: (t: number) => { fps: number, start: number } | undefined
 
   constructor(host: HTMLElement) {
     this.el = host
@@ -55,6 +64,7 @@ export class Sequencer {
       <div class="seq-bar">
         <button class="seq-play primary" title="Play from the playhead">▶</button>
         <button class="seq-stop" title="Stop everything">■</button>
+        <button class="icon seq-fprev" title="Back one frame ( , )">⏮</button><button class="icon seq-fnext" title="Forward one frame ( . )">⏭</button>
         <span class="seq-time">0.00s</span>
         <b>Sequencer</b><span class="seq-hint">click or drag on the timeline to move the playhead · new lines record at the playhead</span>
         <button class="icon seq-zoom-out" title="Zoom out (Ctrl+wheel)">−</button><button class="icon seq-zoom-in" title="Zoom in (Ctrl+wheel)">+</button>
@@ -72,6 +82,8 @@ export class Sequencer {
     this.delBtn.onclick = () => this.deleteSelected()
     q('.seq-zoom-in').onclick = () => this.zoom(1.25)
     q('.seq-zoom-out').onclick = () => this.zoom(0.8)
+    q('.seq-fprev').onclick = () => this.stepFrame(-1)
+    q('.seq-fnext').onclick = () => this.stepFrame(1)
 
     // pinch = zoom the timeline · two-finger left/right = scroll time · up/down = scroll through characters
     host.querySelector('.seq-body')!.addEventListener('wheel', (e) => {
@@ -89,14 +101,22 @@ export class Sequencer {
       for (const [id, r] of this.rows) { const b = r.label.getBoundingClientRect(); if (y >= b.top && y <= b.bottom) return id }
       return undefined
     }
+    const isVideo = (e: DragEvent) => !!e.dataTransfer && (e.dataTransfer.types.includes('application/x-motion-video') || e.dataTransfer.types.includes('Files'))
     this.scroller.addEventListener('dragover', (e) => {
-      if (!e.dataTransfer?.types.includes('application/x-motion-anim')) return
-      e.preventDefault(); e.dataTransfer.dropEffect = 'copy'
+      if (!e.dataTransfer?.types.includes('application/x-motion-anim') && !isVideo(e)) return
+      e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'
       marker.hidden = false; marker.style.transform = `translateX(${timeAt(e.clientX) * this.pps}px)`
     })
     this.scroller.addEventListener('dragleave', () => { marker.hidden = true })
     this.scroller.addEventListener('drop', (e) => {
       marker.hidden = true
+      const vid = e.dataTransfer?.getData('application/x-motion-video')
+      const file = [...(e.dataTransfer?.files ?? [])].find(f => f.type.startsWith('video/'))
+      if (vid || file) {
+        e.preventDefault(); e.stopPropagation()
+        try { this.onDropVideo?.(file ?? JSON.parse(vid!), timeAt(e.clientX)) } catch {}
+        return
+      }
       const raw = e.dataTransfer?.getData('application/x-motion-anim')
       if (!raw) return
       e.preventDefault(); e.stopPropagation()
@@ -141,23 +161,23 @@ export class Sequencer {
   }
 
   private row(who: Who) {
+    const video = who.id === VIDEO_ROW.id
+    const tracks: Track[] = video ? ['video'] : TRACKS
     let r = this.rows.get(who.id)
     if (!r) {
       const label = document.createElement('div')
-      label.className = 'seq-who'
-      const lanes = {} as Record<Track, HTMLElement>
-      for (const t of TRACKS) {
-        const l = document.createElement('div'); l.className = `seq-lane ${t}`
-        this.lanes.append(l); lanes[t] = l
-      }
-      this.labels.append(label)
+      label.className = `seq-who${video ? ' video' : ''}`
+      const lanes: Partial<Record<Track, HTMLElement>> = {}
+      const els = tracks.map(t => { const l = document.createElement('div'); l.className = `seq-lane ${t}`; lanes[t] = l; return l })
+      if (video) { this.lanes.prepend(...els); this.labels.querySelector('.seq-ruler-pad')!.after(label) }   // the video row sits on top
+      else { this.lanes.append(...els); this.labels.append(label) }
       r = { label, lanes }
       this.rows.set(who.id, r)
     }
     r.label.style.setProperty('--c', who.color)
-    r.label.innerHTML = `<span class="dot"></span><span class="nm"></span><small>words<br>motion<br>face</small>`
+    r.label.innerHTML = `<span class="dot"></span><span class="nm"></span><small>${video ? 'frames' : 'words<br>motion<br>face'}</small>`
     r.label.querySelector('.nm')!.textContent = who.name
-    for (const t of TRACKS) r.lanes[t].style.setProperty('--c', who.color)
+    for (const t of tracks) r.lanes[t]!.style.setProperty('--c', who.color)
     return r
   }
 
@@ -182,7 +202,7 @@ export class Sequencer {
   }
 
   private draw(item: SeqItem) {
-    const lane = this.row(item.who).lanes[item.track]
+    const lane = this.row(item.who).lanes[item.track]!
     const idx = this.items.indexOf(item)
     const sel = item === this.selected
     if (item.track === 'words') {
@@ -232,6 +252,8 @@ export class Sequencer {
   }
 
   get hasSelection() { return this.selected != null }
+  /** Everything on the timeline (read only). */
+  get all(): readonly SeqItem[] { return this.items }
 
   /** Remove the selected block from the take. */
   deleteSelected() {
@@ -281,6 +303,17 @@ export class Sequencer {
   seek(t: number) {
     this.head = Math.max(0, t)
     this.drawHead()
+    if (this.mode === 'idle') this.onSeek?.(this.head)
+  }
+
+  /** ⏮ / ⏭: one frame of the video under the playhead (1/24 s when there's no video there). */
+  stepFrame(dir: number) {
+    if (this.mode !== 'idle') this.stop()
+    const f = this.frameAt?.(this.head + (dir < 0 ? -1e-3 : 1e-3)) ?? this.frameAt?.(this.head) ?? { fps: 24, start: 0 }
+    const n = Math.round((this.head - f.start) * f.fps) + dir
+    this.seek(f.start + n / f.fps)
+    const x = this.head * this.pps
+    if (x < this.scroller.scrollLeft || x > this.scroller.scrollLeft + this.scroller.clientWidth - 40) this.scroller.scrollLeft = Math.max(0, x - this.scroller.clientWidth / 2)
   }
 
   /** Stop recording / playback timers without touching the characters. */
@@ -335,7 +368,8 @@ export class Sequencer {
     const t = this.time
     const x = t * this.pps
     this.headEl.style.transform = `translateX(${x}px)`
-    this.timeEl.textContent = `${t.toFixed(2)}s`
+    const f = this.frameAt?.(t)
+    this.timeEl.textContent = f ? `${t.toFixed(2)}s · frame ${Math.round((t - f.start) * f.fps) + 1}` : `${t.toFixed(2)}s`
     if (x > this.lanes.offsetWidth - 100) this.layout()
     if (this.follow && this.mode !== 'idle' && (x < this.scroller.scrollLeft || x > this.scroller.scrollLeft + this.scroller.clientWidth - 60)) {
       this.scroller.scrollLeft = Math.max(0, x - this.scroller.clientWidth * 0.25)
